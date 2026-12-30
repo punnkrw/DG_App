@@ -2,8 +2,14 @@
 DG-Trip-Report-Design.md
 CONTEXT.md
 MILESTONES.md
+ARCHITECTURE.md
 M1-CLOSE-STEPS.md
+runbook.md
 
 .claude/settings.local.json
 .clasprc.json
 .clasp.json
+
+# Driver photos and ID cards stay local (public repo)
+/*.png
+/*.jpg

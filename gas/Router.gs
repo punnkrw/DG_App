@@ -12,6 +12,7 @@ class ApiError extends Error {
 const ACTIONS = {
   ping: () => ({ pong: true, at: nowIso_() }),
   'driver.me': req => driverMe_(req),
+  'driver.register': req => driverRegister_(req),
 };
 
 function doPost(e) {

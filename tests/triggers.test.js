@@ -7,14 +7,14 @@ const TRIPS_HEADER = ['TripID', 'ServiceDate', 'PlanTime', 'Round', 'ScheduledAt
   'PlannedWeightKg', 'Company', 'BillingPeriod', 'Status', 'FolderItemId', 'Note', 'UpdatedAt'];
 
 // Only the columns an admin types; system columns start blank.
-const planRow = (id, date, time, dest, driver, status = '') =>
-  [id, date, time, '', '', dest, '', driver, '', '', '', status, '', '', ''];
+const planRow = (id, date, time, dest, driver, status = '', company = '') =>
+  [id, date, time, '', '', dest, '', driver, '', company, '', status, '', '', ''];
 
 function setup(tripRows) {
   const app = fakeSpreadsheetApp({
     Trips: [TRIPS_HEADER, ...tripRows],
-    Destinations: [['DestCode', 'DestName', 'Company', 'Color', 'Active'], ['AAA', 'A', 'PJW', '', true], ['BBB', 'B', 'PSF', '', true]],
-    Config: [['Key', 'Value'], ['NightCutoff', '14:00']],
+    Destinations: [['DestCode', 'Chain', 'Branch', 'DestName', 'Color', 'Active'], ['AAA', '', '', 'A', '', true]],
+    Config: [['Key', 'Value'], ['NightCutoff', '18:00'], ['DayStart', '06:00']],
   });
   const lock = { waitLock() {}, releaseLock() { lock.released = true; } };
   const gas = loadGas(['Steps.gs', 'Calc.gs', 'Router.gs', 'Sheets.gs', 'Triggers.gs'], {
@@ -30,8 +30,8 @@ function setup(tripRows) {
 
 test('fills system columns for the plan block and night trips', () => {
   const s = setup([
-    planRow('', '2026-11-16', '22:00', 'AAA', 'D1'),
-    planRow('', '2026-11-16', '06:00', 'BBB', 'D1'),
+    planRow('', '2026-11-16', '22:00', 'AAA', 'D1', '', 'PJW'),
+    planRow('', '2026-11-16', '06:00', 'AAA', 'D1', '', 'PSF'),
   ]);
   s.edit(2, 3);
   assert.equal(s.get(2, 'TripID'), 'T20261116-01');
@@ -60,26 +60,32 @@ test('existing TripID and Status are kept, UpdatedAt only on edited rows', () =>
   assert.equal(Object.prototype.toString.call(s.get(3, 'UpdatedAt')), '[object Date]');
 });
 
-test('changing the driver recounts rounds for both drivers', () => {
+const PINK = '#f4cccc';
+
+test('two trips in one round colour both rows; moving one clears them', () => {
   const s = setup([
     planRow('T1', '2026-11-04', '22:00', 'AAA', 'D1'),
-    planRow('T2', '2026-11-04', '06:00', 'AAA', 'D1'),
-    planRow('T3', '2026-11-04', '01:00', 'AAA', 'D2'),
+    planRow('T2', '2026-11-04', '01:00', 'AAA', 'D1'),
+    planRow('T3', '2026-11-04', '06:00', 'AAA', 'D1'),
   ]);
+  s.trips.getRange(2, 14).setBackgrounds([['#00ff00']]);
   s.edit(2, 4);
-  assert.deepEqual([s.get(2, 'Round'), s.get(3, 'Round'), s.get(4, 'Round')], [1, 2, 1]);
-  s.trips.getRange(2, 8).setValue('D2');
-  s.edit(2);
   assert.deepEqual([s.get(2, 'Round'), s.get(3, 'Round'), s.get(4, 'Round')], [1, 1, 2]);
+  const bg = (row, col) => s.trips.getRange(row, col).getBackgrounds()[0][0];
+  assert.deepEqual([bg(2, 1), bg(3, 1), bg(4, 1)], [PINK, PINK, '#ffffff']);
+  s.trips.getRange(3, 8).setValue('D2');
+  s.edit(3);
+  assert.deepEqual([bg(2, 1), bg(3, 1), bg(4, 1)], ['#ffffff', '#ffffff', '#ffffff']);
+  assert.equal(bg(2, 14), '#00ff00'); // a colour the admin set survives
 });
 
-test('cancelling round 1 makes round 2 the new round 1', () => {
+test('cancelling a trip removes its round and leaves the others alone', () => {
   const s = setup([planRow('T1', '2026-11-04', '22:00', 'AAA', 'D1'), planRow('T2', '2026-11-04', '06:00', 'AAA', 'D1')]);
   s.edit(2, 3);
   s.trips.getRange(2, 12).setValue('Cancelled');
   s.edit(2);
   assert.equal(s.get(2, 'Round'), '');
-  assert.equal(s.get(3, 'Round'), 1);
+  assert.equal(s.get(3, 'Round'), 2);
 });
 
 test('edits on other sheets are ignored', () => {

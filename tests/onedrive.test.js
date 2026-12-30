@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const loadGas = require('./load-gas');
 
 // routes: [{ match: (url, opts) => bool, status, body }] tried in order; first match answers.
-function setup({ props = {}, routes = [] } = {}) {
+function setup({ props = {}, routes = [], getEmail = () => 'owner@example.com' } = {}) {
   const store = { MS_CLIENT_ID: 'CID', MS_CLIENT_SECRET: 'SECRET', MS_REDIRECT_URI: 'https://exec', ...props };
   const cache = {};
   const calls = [];
@@ -17,8 +17,9 @@ function setup({ props = {}, routes = [] } = {}) {
     }) },
     CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; } }) },
     Utilities: { getUuid: () => 'STATE-1' },
+    ScriptApp: { AuthMode: { FULL: 'FULL' }, requireAllScopes() {} },
     MailApp: { sendEmail: (to, subject) => mails.push({ to, subject }) },
-    Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }) },
+    Session: { getEffectiveUser: () => ({ getEmail }) },
     HtmlService: { createHtmlOutput: html => ({ html, addMetaTag() { return this; } }) },
     UrlFetchApp: {
       fetch: (url, opts = {}) => {
@@ -98,6 +99,24 @@ test('a revoked refresh token gives STORAGE_AUTH and at most one email per 6 hou
   assert.equal(mails[0].to, 'owner@example.com');
 });
 
+test('a rejected sign-in shows the Microsoft reason and keeps the alert quota', () => {
+  const { gas, store, mails } = setup({
+    routes: [{ match: isToken, status: 401, body: { error: 'invalid_client', error_description: 'AADSTS7000215: Invalid client secret.\r\nTrace ID: x' } }],
+  });
+  gas.startOneDriveAuth();
+  const msg = codeOf(() => gas.handleOneDriveCallback_({ state: 'STATE-1', code: 'C' }));
+  assert.match(msg, /invalid_client.*AADSTS7000215/);
+  assert.doesNotMatch(msg, /Trace ID/);
+  assert.equal(mails.length, 0);
+  assert.equal(store.MS_ALERT_AT, undefined);
+});
+
+test('a failed alert email does not hide the storage error, and is tried again', () => {
+  const { gas, store } = setup({ getEmail: () => { throw new Error('no permission'); } });
+  assert.equal(codeOf(() => gas.accessToken_()), 'STORAGE_AUTH');
+  assert.equal(store.MS_ALERT_AT, undefined);
+});
+
 test('not linked yet is STORAGE_AUTH, not an internal error', () => {
   const { gas, mails } = setup();
   assert.equal(codeOf(() => gas.accessToken_()), 'STORAGE_AUTH');
@@ -121,8 +140,8 @@ test('Graph 401 refreshes once and retries; a second 401 alerts', () => {
 
 test('trip folder path follows the design', () => {
   const { gas } = setup();
-  assert.equal(gas.tripFolderPath_({ TripID: 'T20261104-03', ServiceDate: '2026-11-04', DestCode: 'MTR' }),
-    'DG-Reports/2026/11/2026-11-04_T20261104-03_MTR');
+  assert.equal(gas.tripFolderPath_({ TripID: 'T20261104-03', ServiceDate: '2026-11-04', DestCode: 'MRS' }),
+    'DG-Reports/2026/11/2026-11-04_T20261104-03_MRS');
 });
 
 test('upload PUTs the JPEG to an encoded path and returns the trip folder id', () => {

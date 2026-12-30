@@ -25,7 +25,7 @@ const STEPS = [
   },
   {
     "step": 2,
-    "name": "โหลดเสร็จ",
+    "name": "โหลดต้นทางเสร็จ",
     "timeField": "S2_Load_Time",
     "status": "S2",
     "fields": [
@@ -76,7 +76,7 @@ const STEPS = [
   },
   {
     "step": 4,
-    "name": "ลงของเสร็จ",
+    "name": "ลงสินค้าเสร็จ",
     "timeField": "S4_Unload_Time",
     "status": "Done",
     "fields": [

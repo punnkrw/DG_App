@@ -25,6 +25,8 @@ function query_(params) {
 
 // Run from the editor. Logs a Microsoft sign-in link that works once, within 15 minutes.
 function startOneDriveAuth() {
+  // Google lets people untick permissions; this asks again for any missing one, such as the email address for alerts.
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   const state = Utilities.getUuid();
   props_().setProperty('MS_AUTH_STATE', state + '|' + (Date.now() + AUTH_STATE_MINUTES * 60000));
   const url = MS_AUTH + '/authorize?' + query_({
@@ -66,7 +68,13 @@ function tokenRequest_(params) {
   const code = res.getResponseCode();
   const body = JSON.parse(res.getContentText() || '{}');
   if (code === 400 || code === 401) {
-    alertStorageAuth_('Microsoft ปฏิเสธ token (' + (body.error || code) + ')');
+    const reason = 'Microsoft ปฏิเสธ token (' + (body.error || code) + ')';
+    console.error(reason + ' ' + (body.error_description || ''));
+    // The owner is at the sign-in page, so show the reason there instead of emailing it.
+    if (params.grant_type === 'authorization_code') {
+      throw new Error(reason + ' ' + String(body.error_description || '').split(/[\r\n]/)[0]);
+    }
+    alertStorageAuth_(reason);
     throw storageAuthError_();
   }
   if (code !== 200) throw new Error('Microsoft token endpoint returned ' + code + ': ' + res.getContentText());
@@ -97,11 +105,15 @@ function storageAuthError_() {
 function alertStorageAuth_(reason) {
   const last = Number(props_().getProperty('MS_ALERT_AT') || 0);
   if (Date.now() - last < ALERT_EVERY_HOURS * 3600000) return;
-  props_().setProperty('MS_ALERT_AT', String(Date.now()));
-  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'DG Trip Report: อัปโหลดรูปไม่ได้',
-    'ระบบเชื่อม OneDrive ไม่ได้: ' + reason + '\n\n' +
-    'วิธีแก้: เปิดโปรเจกต์ Apps Script ของ DG Trip Report > เลือกฟังก์ชัน startOneDriveAuth > Run\n' +
-    'แล้วเปิดลิงก์ใน Execution log ภายใน ' + AUTH_STATE_MINUTES + ' นาที และล็อกอินบัญชี Microsoft ที่เก็บรูป');
+  try {
+    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'DG Trip Report: อัปโหลดรูปไม่ได้',
+      'ระบบเชื่อม OneDrive ไม่ได้: ' + reason + '\n\n' +
+      'วิธีแก้: เปิดโปรเจกต์ Apps Script ของ DG Trip Report > เลือกฟังก์ชัน startOneDriveAuth > Run\n' +
+      'แล้วเปิดลิงก์ใน Execution log ภายใน ' + AUTH_STATE_MINUTES + ' นาที และล็อกอินบัญชี Microsoft ที่เก็บรูป');
+    props_().setProperty('MS_ALERT_AT', String(Date.now()));
+  } catch (err) {
+    console.error('ส่งอีเมลแจ้งเตือนไม่ได้: ' + err);
+  }
 }
 
 // Calls Graph. On 401 it refreshes the access token once and retries.
@@ -136,7 +148,7 @@ function drivePath_(path) {
   return '/me/drive/root:/' + path.split('/').map(encodeURIComponent).join('/') + ':';
 }
 
-// trip: { TripID, ServiceDate ('yyyy-MM-dd' or Date), DestCode } -> 'DG-Reports/2026/11/2026-11-04_T20261104-03_MTR'
+// trip: { TripID, ServiceDate ('yyyy-MM-dd' or Date), DestCode } -> 'DG-Reports/2026/11/2026-11-04_T20261104-03_MRS'
 function tripFolderPath_(trip) {
   const date = trip.ServiceDate instanceof Date
     ? Utilities.formatDate(trip.ServiceDate, 'Asia/Bangkok', 'yyyy-MM-dd')

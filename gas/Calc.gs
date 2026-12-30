@@ -35,29 +35,17 @@ function billingPeriod(serviceDate) {
   return y + '-' + pad2_(mo) + '-' + (d <= 15 ? 'A' : 'B');
 }
 
-// destinations: [{ DestCode, Company }]. Returns '' for an unknown code.
-function companyFor(destCode, destinations) {
-  const dest = destinations.find(x => x.DestCode === destCode);
-  return dest ? dest.Company : '';
+// Round by time of day: 1 = night (cutoff the day before, until dayStart), 2 = day (dayStart until cutoff).
+function roundFor(planTime, nightCutoff, dayStart) {
+  const t = normTime_(planTime);
+  return t >= normTime_(nightCutoff) || t < normTime_(dayStart) ? 1 : 2;
 }
 
-// trips: [{ TripID, ServiceDate, DriverCode, ScheduledAt, Status }].
-// Returns rounds in input order: a driver's trips within one ServiceDate counted in ScheduledAt order.
-// Cancelled trips and trips without a driver or ScheduledAt get ''.
-function computeRounds(trips) {
-  const groups = {};
-  const rounds = trips.map(() => '');
-  trips.forEach((t, i) => {
-    if (t.Status === 'Cancelled' || !t.DriverCode || !t.ScheduledAt) return;
-    const key = t.ServiceDate + '|' + t.DriverCode;
-    (groups[key] = groups[key] || []).push(i);
-  });
-  Object.keys(groups).forEach(key => {
-    groups[key]
-      .sort((a, b) => trips[a].ScheduledAt.localeCompare(trips[b].ScheduledAt) || a - b)
-      .forEach((idx, n) => { rounds[idx] = n + 1; });
-  });
-  return rounds;
+// trips: [{ ServiceDate, DriverCode, Round }]. True for every trip that shares its driver, plan block
+// and round with another trip. Trips without a driver or round (e.g. cancelled) never conflict.
+function roundConflicts(trips) {
+  const keys = trips.map(t => (t.DriverCode && t.Round ? [t.ServiceDate, t.DriverCode, t.Round].join('|') : ''));
+  return keys.map((k, i) => k !== '' && keys.some((other, j) => j !== i && other === k));
 }
 
 // Next free TripID for a ServiceDate, e.g. T20261104-03. existingIds may hold any dates.
@@ -69,25 +57,26 @@ function nextTripId(serviceDate, existingIds) {
   return prefix + pad2_(max + 1);
 }
 
-// rows: [{ TripID, ServiceDate, PlanTime, DestCode, DriverCode, Status }] with ServiceDate 'yyyy-MM-dd'
-// and PlanTime 'HH:mm' (either may be ''). Returns the system columns for each row in input order.
+// rows: [{ ServiceDate, PlanTime, DriverCode, Status }] with ServiceDate 'yyyy-MM-dd' and PlanTime 'HH:mm'
+// (either may be ''). Returns the system columns for each row in input order, plus Conflict.
 // Rows with a bad date or time get blank ScheduledAt and no Round instead of failing the whole sheet.
-function deriveTrips(rows, destinations, nightCutoff) {
+function deriveTrips(rows, nightCutoff, dayStart) {
   const derived = rows.map(r => {
     let at = '';
     let period = '';
     try { at = scheduledAt(r.ServiceDate, r.PlanTime, nightCutoff); } catch (err) { /* left blank */ }
     try { period = billingPeriod(r.ServiceDate); } catch (err) { /* left blank */ }
+    const status = r.Status || (r.ServiceDate ? 'Planned' : '');
     return {
       ScheduledAt: at,
       BillingPeriod: period,
-      Company: r.DestCode ? companyFor(r.DestCode, destinations) : '',
-      Status: r.Status || (r.ServiceDate ? 'Planned' : ''),
+      Status: status,
+      Round: at && status !== 'Cancelled' ? roundFor(r.PlanTime, nightCutoff, dayStart) : '',
     };
   });
-  const rounds = computeRounds(rows.map((r, i) => ({
-    ServiceDate: r.ServiceDate, DriverCode: r.DriverCode, ScheduledAt: derived[i].ScheduledAt, Status: derived[i].Status,
+  const conflicts = roundConflicts(rows.map((r, i) => ({
+    ServiceDate: r.ServiceDate, DriverCode: r.DriverCode, Round: derived[i].Round,
   })));
-  derived.forEach((d, i) => { d.Round = rounds[i]; });
+  derived.forEach((d, i) => { d.Conflict = conflicts[i]; });
   return derived;
 }

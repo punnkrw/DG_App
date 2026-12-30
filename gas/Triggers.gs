@@ -1,3 +1,6 @@
+// Row colour for a driver with two trips in one round.
+const CONFLICT_COLOR = '#f4cccc';
+
 // Run once from the Apps Script editor. Re-running replaces the existing triggers.
 function installTriggers() {
   ScriptApp.getProjectTriggers()
@@ -19,8 +22,8 @@ function onTripsEdit(e) {
   }
 }
 
-// Recomputes the system columns for every trip, because a change to one row can shift
-// another trip's Round. Assigns a TripID once to new rows and stamps UpdatedAt on edited rows.
+// Recomputes the system columns for every trip, because a change to one row can create
+// or clear a round conflict on another. Assigns a TripID once to new rows and stamps UpdatedAt on edited rows.
 function recalcTrips_(firstEdited, lastEdited) {
   const sheet = ss_().getSheetByName('Trips');
   const n = sheet.getLastRow() - 1;
@@ -31,7 +34,7 @@ function recalcTrips_(firstEdited, lastEdited) {
   // Display values give dates as yyyy-MM-dd and times as typed, without Date timezone quirks.
   const rows = sheet.getRange(2, 1, n, H.length).getDisplayValues()
     .map(v => Object.fromEntries(H.map((h, i) => [h, v[i].trim()])));
-  const derived = deriveTrips(rows, readRows_('Destinations'), configValue_('NightCutoff', '14:00'));
+  const derived = deriveTrips(rows, configValue_('NightCutoff', '18:00'), configValue_('DayStart', '06:00'));
 
   const ids = rows.map(r => r.TripID);
   rows.forEach((r, i) => {
@@ -40,11 +43,13 @@ function recalcTrips_(firstEdited, lastEdited) {
     sheet.getRange(i + 2, col('TripID')).setValue(ids[i]);
   });
 
-  // Round, ScheduledAt and Company, BillingPeriod, Status are adjacent column pairs in SCHEMA.
+  // Company is typed by the admin and never written here.
+  // Round, ScheduledAt and BillingPeriod, Status are adjacent column pairs in SCHEMA.
   sheet.getRange(2, col('Round'), n, 2)
     .setValues(derived.map(d => [d.Round, d.ScheduledAt ? bangkokDate_(d.ScheduledAt) : '']));
-  sheet.getRange(2, col('Company'), n, 3)
-    .setValues(derived.map(d => [d.Company, d.BillingPeriod, d.Status]));
+  sheet.getRange(2, col('BillingPeriod'), n, 2)
+    .setValues(derived.map(d => [d.BillingPeriod, d.Status]));
+  markConflicts_(sheet.getRange(2, 1, n, H.length), derived);
 
   const from = Math.max(firstEdited, 2);
   const to = Math.min(lastEdited, n + 1);
@@ -53,6 +58,16 @@ function recalcTrips_(firstEdited, lastEdited) {
     sheet.getRange(from, col('UpdatedAt'), to - from + 1, 1)
       .setValues(rows.slice(from - 2, to - 1).map(r => [r.ServiceDate || r.TripID ? now : '']));
   }
+}
+
+// Colours only uncoloured cells and clears only its own colour, so colours the admin set are kept.
+function markConflicts_(range, derived) {
+  const before = range.getBackgrounds();
+  const after = before.map((row, i) => row.map(c => {
+    if (derived[i].Conflict) return c === '#ffffff' ? CONFLICT_COLOR : c;
+    return c === CONFLICT_COLOR ? '#ffffff' : c;
+  }));
+  if (JSON.stringify(after) !== JSON.stringify(before)) range.setBackgrounds(after);
 }
 
 // 'yyyy-MM-dd HH:mm' in Bangkok time to a Date.

@@ -3,17 +3,25 @@
 const SCHEMA = {
   Trips: ['TripID', 'ServiceDate', 'PlanTime', 'Round', 'ScheduledAt', 'DestCode', 'Plate', 'DriverCode',
     'PlannedWeightKg', 'Company', 'BillingPeriod', 'Status', 'FolderItemId', 'Note', 'UpdatedAt'],
-  Drivers: ['DriverCode', 'Name', 'LineUserId', 'Status', 'RegisteredAt'],
+  Drivers: ['DriverCode', 'Name', 'LineUserId', 'Status', 'RegisteredAt', 'PhotoItemId', 'Reserve'],
   Admins: ['LineUserId', 'Name'],
-  Destinations: ['DestCode', 'DestName', 'Company', 'Color', 'Active'],
+  Destinations: ['DestCode', 'Chain', 'Branch', 'DestName', 'Color', 'Active'],
   Trucks: ['Plate', 'Active'],
   Steps: ['TripID', 'Step', 'SubmittedAt', 'SubmittedBy'],
   Photos: ['TripID', 'Field', 'ItemId', 'FileName', 'UploadedAt', 'UploadedBy', 'Version'],
   EditLog: ['Timestamp', 'Actor', 'Source', 'TripID', 'Field', 'OldValue', 'NewValue'],
+  Customers: ['CustomerID', 'CustomerName', 'Companies', 'Active'],
   Config: ['Key', 'Value'],
 };
 
-const CONFIG_DEFAULTS = [['NightCutoff', '14:00'], ['CustomerLookbackDays', 31]];
+// Header changes setupSheets may apply to a sheet that already has data. Dropped columns are kept
+// to the right of the schema columns, so nothing typed there is lost.
+const SCHEMA_CHANGES = {
+  Drivers: { added: ['PhotoItemId', 'Reserve'], dropped: [] },
+  Destinations: { added: ['Chain', 'Branch'], dropped: ['Company'] },
+};
+
+const CONFIG_DEFAULTS = [['NightCutoff', '18:00'], ['DayStart', '06:00'], ['CustomerLookbackDays', 31]];
 const COMPANIES = ['PJW', 'PSF'];
 const DRIVER_STATUSES = ['Pending', 'Active', 'Inactive'];
 
@@ -37,6 +45,19 @@ function configValue_(key, fallback) {
   return row && row.Value !== '' ? String(row.Value) : fallback;
 }
 
+// Runs fn while holding the script lock. Keep slow work such as uploads outside it.
+function withLock_(fn) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) throw new ApiError('BUSY', 'ระบบกำลังยุ่ง กรุณาลองใหม่');
+  try {
+    const result = fn();
+    SpreadsheetApp.flush(); // so the next lock holder reads what was written
+    return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 // Run once from the Apps Script editor. Safe to re-run: existing sheets and data are kept.
 function setupSheets() {
   const ss = ss_();
@@ -44,12 +65,11 @@ function setupSheets() {
   Object.keys(SCHEMA).forEach(name => {
     const headers = SCHEMA[name];
     const sheet = ss.getSheetByName(name) || ss.insertSheet(name);
-    const current = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
-    if (current.every(v => v === '')) {
+    if (sheet.getLastRow() === 0) {
       sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
       sheet.setFrozenRows(1);
-    } else if (current.join('|') !== headers.join('|')) {
-      throw new Error('Header ของชีต ' + name + ' ไม่ตรง schema: ' + current.join(', '));
+    } else {
+      alignHeaders_(sheet, headers);
     }
   });
 
@@ -59,23 +79,64 @@ function setupSheets() {
   dateColumn_('Trips', 'ServiceDate');
   columnRange_('Trips', 'ScheduledAt').setNumberFormat('yyyy-mm-dd hh:mm');
   columnRange_('Trips', 'UpdatedAt').setNumberFormat('yyyy-mm-dd hh:mm:ss');
+  columnRange_('Drivers', 'RegisteredAt').setNumberFormat('yyyy-mm-dd hh:mm');
 
   listFromSheet_('Trips', 'DestCode', 'Destinations', 'DestCode');
   listFromSheet_('Trips', 'Plate', 'Trucks', 'Plate');
   listFromSheet_('Trips', 'DriverCode', 'Drivers', 'DriverCode');
   listOf_('Trips', 'Status', tripStatuses_());
-  listOf_('Destinations', 'Company', COMPANIES);
+  listOf_('Trips', 'Company', COMPANIES);
   listOf_('Drivers', 'Status', DRIVER_STATUSES);
   checkbox_('Destinations', 'Active');
   checkbox_('Trucks', 'Active');
+  checkbox_('Drivers', 'Reserve');
+  checkbox_('Customers', 'Active');
 
+  // Existing values are kept, so a sheet made before 2026-12-26 needs NightCutoff changed by hand.
   const config = ss.getSheetByName('Config');
-  if (config.getLastRow() < 2) {
-    config.getRange(2, 1, CONFIG_DEFAULTS.length, 2).setValues(CONFIG_DEFAULTS);
+  const keys = readRows_('Config').map(r => r.Key);
+  CONFIG_DEFAULTS.filter(d => keys.indexOf(d[0]) < 0)
+    .forEach(d => config.getRange(config.getLastRow() + 1, 1, 1, 2).setValues([d]));
+  if (configValue_('NightCutoff', '') !== '18:00') {
+    console.warn('Config NightCutoff = ' + configValue_('NightCutoff', '') + ' กฎปัจจุบันคือ 18:00 กรุณาแก้ในชีต Config');
   }
 
   const blank = ss.getSheetByName('Sheet1') || ss.getSheetByName('ชีต1');
   if (blank && blank.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(blank);
+}
+
+// Adds and moves whole columns so row 1 starts with the schema headers. Any difference that is not
+// listed in SCHEMA_CHANGES (e.g. a renamed header) stops the setup before anything is changed.
+function alignHeaders_(sheet, headers) {
+  const name = sheet.getName();
+  const current = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), headers.length)).getValues()[0].map(String);
+  if (headers.every((h, i) => current[i] === h)) return;
+
+  const allowed = SCHEMA_CHANGES[name] || { added: [], dropped: [] };
+  const missing = headers.filter(h => current.indexOf(h) < 0);
+  const extra = current.filter(h => h !== '' && headers.indexOf(h) < 0);
+  if (missing.some(h => allowed.added.indexOf(h) < 0) || extra.some(h => allowed.dropped.indexOf(h) < 0)) {
+    throw new Error('Header ของชีต ' + name + ' ไม่ตรง schema: ' + current.join(', '));
+  }
+
+  headers.forEach((h, i) => {
+    const at = current.indexOf(h);
+    if (at === i) return;
+    if (at > i) {
+      sheet.moveColumns(sheet.getRange(1, at + 1, sheet.getMaxRows(), 1), i + 1);
+      current.splice(i, 0, current.splice(at, 1)[0]);
+      return;
+    }
+    if (current[i]) {
+      sheet.insertColumnBefore(i + 1);
+      // A new column copies its neighbour's dropdown, which would reject the new values.
+      sheet.getRange(1, i + 1, sheet.getMaxRows(), 1).clearDataValidations();
+      current.splice(i, 0, h);
+    } else {
+      current[i] = h;
+    }
+    sheet.getRange(1, i + 1).setValue(h).setFontWeight('bold');
+  });
 }
 
 // Rows 2..max of one column.
@@ -98,8 +159,9 @@ function listFromSheet_(sheetName, header, sourceSheet, sourceHeader) {
   setRule_(sheetName, header, SpreadsheetApp.newDataValidation().requireValueInRange(source, true));
 }
 
+// Not insertCheckboxes(): that resets every cell to false, which would untick real data on a re-run.
 function checkbox_(sheetName, header) {
-  columnRange_(sheetName, header).insertCheckboxes();
+  setRule_(sheetName, header, SpreadsheetApp.newDataValidation().requireCheckbox());
 }
 
 function dateColumn_(sheetName, header) {

@@ -1,0 +1,63 @@
+/* Shared theme for the driver, customer and admin pages: midnight green structure, gold for the
+   button to press, grey page, white cards. Page-specific styles stay in each page. */
+:root {
+  --primary: #004953; --on-primary: #FFFFFF; --primary-container: #CFE6E8; --on-primary-container: #00262C;
+  --secondary-container: #D5E6E5; --on-secondary-container: #0F2A2D;
+  --tertiary: #7A5B00; --tertiary-container: #FBE7A8; --on-tertiary-container: #2B2100;
+  --error: #BA1A1A; --on-error: #FFFFFF; --error-container: #FFDAD6; --on-error-container: #410002;
+  --success: #2E6B3F; --success-container: #D3EBD9; --on-success-container: #0B2615;
+  --surface: #F3F4F4; --on-surface: #1E2628; --on-surface-variant: #51595A;
+  --outline: #7E8586; --outline-variant: #D3D7D7;
+  --sc-lowest: #FFFFFF; --sc-low: #ECEEEE; --sc: #E6E8E8; --sc-high: #DFE2E2; --sc-highest: #D8DBDB;
+  --confirm: #F0C75E; --on-confirm: #2B2100; --confirm-line: #C99A1E;
+  --brand-gold: #F0C75E;
+  --font: "Roboto Flex", "Noto Sans Thai", system-ui, sans-serif;
+  --r-s: 8px; --r-l: 16px; --r-xl: 24px; --r-xxl: 28px; --r-full: 999px;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--surface); color: var(--on-surface); font-family: var(--font); font-size: 16px; line-height: 1.5; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+h1, h2, h3, p { margin: 0; }
+img { max-width: 100%; }
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+/* Type scale, with line heights opened up for Thai */
+.headline-m { font-size: 28px; line-height: 40px; font-weight: 500; text-wrap: balance; }
+.title-l { font-size: 22px; line-height: 32px; font-weight: 500; }
+.title-m { font-size: 16px; line-height: 26px; font-weight: 600; }
+.body-m { font-size: 14px; line-height: 22px; }
+.label-m { font-size: 12px; line-height: 18px; font-weight: 500; }
+.muted { color: var(--on-surface-variant); }
+.error { color: var(--error); }
+
+.ms { font-family: "Material Symbols Rounded"; font-weight: normal; font-style: normal; font-size: 24px; line-height: 1; letter-spacing: normal; text-transform: none; display: inline-block; white-space: nowrap; direction: ltr; font-feature-settings: "liga"; flex: none; }
+.ms.sm { font-size: 18px; }
+
+/* Buttons and chips */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 24px; border-radius: var(--r-full); font-size: 15px; font-weight: 600; background: var(--primary); color: var(--on-primary); }
+.btn-confirm { background: var(--confirm); color: var(--on-confirm); }
+.btn-tonal { background: var(--secondary-container); color: var(--on-secondary-container); }
+.btn:disabled { background: var(--sc-highest); color: var(--outline); cursor: default; }
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border-radius: var(--r-s); font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--sc-highest); color: var(--on-surface-variant); }
+.chip-primary { background: var(--primary-container); color: var(--on-primary-container); }
+.chip-success { background: var(--success-container); color: var(--on-success-container); }
+.chip-round { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+
+/* Page shell, filled in by mountShell() in js/ui.js */
+.appbar { position: sticky; top: 0; z-index: 5; min-height: 64px; display: flex; align-items: center; padding: env(safe-area-inset-top, 0px) 16px 0; background: var(--primary); }
+.brand { color: var(--brand-gold); font-size: 20px; line-height: 24px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.brand small { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: none; }
+.large-title { padding: 4px 16px 28px; background: var(--primary); color: var(--on-primary); border-radius: 0 0 var(--r-xxl) var(--r-xxl); }
+.large-title p { color: color-mix(in srgb, var(--on-primary) 78%, transparent); }
+#view { flex: 1; width: 100%; max-width: 800px; margin: 0 auto; padding: 20px 16px; }
+.card { display: grid; gap: 12px; padding: 20px; border-radius: var(--r-xl); background: var(--sc-lowest); box-shadow: 0 1px 3px rgb(0 73 83 / .08), 0 0 0 1px rgb(0 73 83 / .06); }
+
+/* Company footer */
+.org { margin: 0 16px; padding: 18px 0 calc(16px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--outline-variant); display: grid; gap: 2px; justify-items: center; text-align: center; }
+.org-n { font-size: 18px; font-weight: 700; letter-spacing: .08em; color: var(--primary); }
+.org a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--primary); text-decoration: none; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
