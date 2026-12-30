@@ -35,9 +35,18 @@ function ss_() {
 
 // All data rows of a sheet as objects keyed by the SCHEMA headers.
 function readRows_(sheetName) {
-  const headers = SCHEMA[sheetName];
-  return ss_().getSheetByName(sheetName).getDataRange().getValues().slice(1)
-    .map(v => Object.fromEntries(headers.map((h, i) => [h, v[i] === undefined ? '' : v[i]])));
+  return keyRows_(sheetName, ss_().getSheetByName(sheetName).getDataRange().getValues());
+}
+
+// The same as shown in the sheet: dates as yyyy-MM-dd and times as typed, without Date timezone quirks.
+function readDisplayRows_(sheetName) {
+  return keyRows_(sheetName, ss_().getSheetByName(sheetName).getDataRange().getDisplayValues()
+    .map(row => row.map(v => v.trim())));
+}
+
+function keyRows_(sheetName, values) {
+  return values.slice(1)
+    .map(v => Object.fromEntries(SCHEMA[sheetName].map((h, i) => [h, v[i] === undefined ? '' : v[i]])));
 }
 
 function configValue_(key, fallback) {

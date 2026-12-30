@@ -17,17 +17,26 @@ function pad2_(n) {
   return String(n).padStart(2, '0');
 }
 
+// '2026-11-30' + 1 -> '2026-12-01'.
+function addDays(date, n) {
+  const { y, mo, d } = parseDate_(date);
+  return new Date(Date.UTC(y, mo - 1, d + n)).toISOString().slice(0, 10);
+}
+
 // Plan times at or after the cutoff belong to the night before the plan block.
 function scheduledAt(serviceDate, planTime, nightCutoff) {
   const t = normTime_(planTime);
-  let { y, mo, d } = parseDate_(serviceDate);
-  if (t >= normTime_(nightCutoff)) {
-    const prev = new Date(Date.UTC(y, mo - 1, d - 1));
-    y = prev.getUTCFullYear();
-    mo = prev.getUTCMonth() + 1;
-    d = prev.getUTCDate();
-  }
-  return y + '-' + pad2_(mo) + '-' + pad2_(d) + ' ' + t;
+  return addDays(serviceDate, t >= normTime_(nightCutoff) ? -1 : 0) + ' ' + t;
+}
+
+// Whether a driver may open their own trip: from 24 hours before ScheduledAt until it is Done, and for
+// 24 hours after ScheduledAt once Done. A trip already under way stays open even if its plan is moved.
+// at and now are 'yyyy-MM-dd HH:mm'. A trip without a valid plan time cannot be opened.
+function driverCanOpen(at, status, now) {
+  if (!at || status === 'Cancelled') return false;
+  const shift = n => addDays(now.slice(0, 10), n) + now.slice(10);
+  if (status === 'Done') return at >= shift(-1);
+  return status !== 'Planned' || at <= shift(1);
 }
 
 function billingPeriod(serviceDate) {

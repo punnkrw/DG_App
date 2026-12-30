@@ -13,6 +13,9 @@ const ACTIONS = {
   ping: () => ({ pong: true, at: nowIso_() }),
   'driver.me': req => driverMe_(req),
   'driver.register': req => driverRegister_(req),
+  'driver.calendar': req => driverCalendar_(req),
+  'driver.trips': req => driverTrips_(req),
+  'driver.trip': req => driverTrip_(req),
 };
 
 function doPost(e) {
@@ -68,5 +71,14 @@ function parseRequest_(e) {
 }
 
 function nowIso_() {
-  return Utilities.formatDate(new Date(), 'Asia/Bangkok', "yyyy-MM-dd'T'HH:mm:ssXXX");
+  return iso_(new Date());
+}
+
+function iso_(date) {
+  return Utilities.formatDate(date, 'Asia/Bangkok', "yyyy-MM-dd'T'HH:mm:ssXXX");
+}
+
+// 'yyyy-MM-dd HH:mm' in Bangkok, the same form as Trips.ScheduledAt.
+function nowBangkok_() {
+  return Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm');
 }

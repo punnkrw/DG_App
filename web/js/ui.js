@@ -8,9 +8,9 @@ const TH_DAYS = ['อาทิตย์', 'จันทร์', 'อังคา
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
 // '2026-11-16' -> 'จันทร์ 16 พ.ย. 2569'. Uses the date as written, whatever the phone's time zone.
-function thaiDate(ymd) {
+function thaiDate(ymd, withYear = true) {
   const [y, m, d] = ymd.split('-').map(Number);
-  return `${TH_DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d} ${TH_MONTHS[m - 1]} ${y + 543}`;
+  return `${TH_DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d} ${TH_MONTHS[m - 1]}${withYear ? ` ${y + 543}` : ''}`;
 }
 
 // Puts the company bar and page title above <main id="view">, and the company footer below it.

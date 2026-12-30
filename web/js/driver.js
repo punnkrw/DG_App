@@ -1,4 +1,4 @@
-// Driver page: sign in with LINE, register, wait for approval.
+// Driver page: sign in with LINE, register, wait for approval. An approved driver goes on to driver-home.js.
 const view = document.getElementById('view');
 const ROLE = 'พนักงานขับรถขนส่งสินค้า · Cold Chain Delivery Driver';
 const RELOGIN_KEY = 'dg-relogin';
@@ -57,13 +57,6 @@ function showNotice(me, icon, title, text) {
     <p class="muted">${text}</p>
     <button class="btn btn-tonal" id="recheck"><span class="ms sm" aria-hidden="true">refresh</span>ตรวจสอบอีกครั้ง</button></div>`;
   document.getElementById('recheck').addEventListener('click', load);
-}
-
-// Placeholder until the plan and trip tabs are built (tasks 3.3 and 3.3a).
-function showHome(me) {
-  setTitle('พนักงานขับรถขนส่งสินค้า', 'Cold Chain Delivery Driver');
-  view.innerHTML = `<div class="card"><h2 class="title-l">สวัสดี ${esc(me.driver.name)}</h2>
-    <p>รหัสพนักงาน ${esc(me.driver.driverCode)} <span class="chip chip-success">ใช้งานได้</span></p></div>`;
 }
 
 // An ID token lasts about an hour. Outside LINE we can sign in again, once; inside LINE the driver reopens the page.

@@ -187,6 +187,28 @@ function thumbnailUrl_(itemId, size) {
   return cachedLink_('th:' + size + ':' + itemId, () => graph_('get', '/me/drive/items/' + itemId + '/thumbnails/0/' + size).url);
 }
 
+// Thumbnail links for a trip's photos as { itemId: url }. One listing of the trip folder covers every
+// photo that is not cached, instead of one Graph call per photo.
+function tripThumbnails_(folderId, itemIds) {
+  if (!folderId || !itemIds.length) return {};
+  const cache = CacheService.getScriptCache();
+  const key = id => 'th:medium:' + id;
+  const urls = {};
+  itemIds.forEach(id => {
+    const hit = cache.get(key(id));
+    if (hit) urls[id] = hit;
+  });
+  if (itemIds.some(id => !urls[id])) {
+    graph_('get', '/me/drive/items/' + folderId + '/children?$select=id&$expand=thumbnails').value.forEach(item => {
+      const set = item.thumbnails && item.thumbnails[0];
+      if (itemIds.indexOf(item.id) < 0 || !set || !set.medium) return;
+      urls[item.id] = set.medium.url;
+      cache.put(key(item.id), set.medium.url, LINK_CACHE_SECONDS);
+    });
+  }
+  return urls;
+}
+
 function cachedLink_(key, fetchUrl) {
   const cache = CacheService.getScriptCache();
   const hit = cache.get(key);

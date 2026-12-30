@@ -46,3 +46,93 @@ function driverRegister_(req) {
   });
   return driverMe_(req);
 }
+
+// The plan for yesterday, today and tomorrow (by ServiceDate). Drivers see everyone's plan, but another
+// driver's trip carries only the time, destination and status: no TripID, plate, weight or photos.
+function driverCalendar_(req) {
+  const me = driverCode_(requireDriver_(req).driver);
+  const now = nowBangkok_();
+  const today = now.slice(0, 10);
+  const days = [-1, 0, 1].map(n => addDays(today, n));
+
+  const trips = readDisplayRows_('Trips')
+    .filter(t => days.indexOf(t.ServiceDate) >= 0 && t.ScheduledAt && t.DriverCode && t.Status !== 'Cancelled')
+    .sort(byScheduledAt_)
+    .map(t => {
+      const slot = {
+        serviceDate: t.ServiceDate, round: Number(t.Round), driverCode: t.DriverCode,
+        planTime: t.ScheduledAt.slice(11), destCode: t.DestCode, status: t.Status,
+      };
+      if (t.DriverCode === me) {
+        slot.tripId = t.TripID;
+        slot.canOpen = driverCanOpen(t.ScheduledAt, t.Status, now);
+      }
+      return slot;
+    });
+
+  // A driver switched to Inactive keeps a row while the plan still shows their trips.
+  const drivers = readRows_('Drivers')
+    .filter(d => driverCode_(d) && (d.Status !== 'Inactive' || trips.some(t => t.driverCode === driverCode_(d))))
+    .map(d => ({ driverCode: driverCode_(d), reserve: d.Reserve === true }))
+    .sort((a, b) => (b.driverCode === me) - (a.driverCode === me) || a.reserve - b.reserve);
+  return { me: me, today: today, days: days, drivers: drivers, trips: trips };
+}
+
+// The caller's own trips that can be opened now.
+function driverTrips_(req) {
+  const me = driverCode_(requireDriver_(req).driver);
+  const now = nowBangkok_();
+  const names = destNames_();
+  return {
+    trips: readDisplayRows_('Trips')
+      .filter(t => t.DriverCode === me && driverCanOpen(t.ScheduledAt, t.Status, now))
+      .sort(byScheduledAt_)
+      .map(t => tripSummary_(t, names)),
+  };
+}
+
+// One own trip with the time of every sent step and the latest photo of every field.
+function driverTrip_(req) {
+  const me = driverCode_(requireDriver_(req).driver);
+  const trip = req.tripId && readDisplayRows_('Trips').find(t => t.TripID === req.tripId);
+  // One answer for unknown and other drivers' trips, so ids cannot be probed.
+  if (!trip || trip.DriverCode !== me || !driverCanOpen(trip.ScheduledAt, trip.Status, nowBangkok_())) {
+    throw new ApiError('TRIP_NOT_FOUND', 'เปิดเที่ยวนี้ไม่ได้ แผนอาจเปลี่ยนไปแล้ว กรุณาดูแผนล่าสุด');
+  }
+
+  const steps = readRows_('Steps').filter(s => s.TripID === trip.TripID)
+    .map(s => ({ step: Number(s.Step), submittedAt: iso_(s.SubmittedAt) }));
+  const photos = readRows_('Photos').filter(p => p.TripID === trip.TripID);
+  let thumbs = {};
+  try {
+    thumbs = tripThumbnails_(trip.FolderItemId, photos.map(p => p.ItemId));
+  } catch (err) {
+    console.error(err && err.stack ? err.stack : err); // the trip still opens when OneDrive is down
+  }
+  return Object.assign(tripSummary_(trip, destNames_()), {
+    steps: steps,
+    photos: photos.map(p => ({ field: p.Field, version: Number(p.Version), thumbUrl: thumbs[p.ItemId] || null })),
+  });
+}
+
+function driverCode_(row) {
+  return String(row.DriverCode).trim();
+}
+
+function byScheduledAt_(a, b) {
+  return a.ScheduledAt < b.ScheduledAt ? -1 : a.ScheduledAt > b.ScheduledAt ? 1 : 0;
+}
+
+function destNames_() {
+  return Object.fromEntries(readDisplayRows_('Destinations').map(d => [d.DestCode, d.DestName]));
+}
+
+// t: a display row of Trips.
+function tripSummary_(t, names) {
+  const weight = parseFloat(t.PlannedWeightKg.replace(/,/g, ''));
+  return {
+    tripId: t.TripID, serviceDate: t.ServiceDate, scheduledAt: t.ScheduledAt, round: Number(t.Round),
+    company: t.Company, destCode: t.DestCode, destName: names[t.DestCode] || t.DestCode,
+    plate: t.Plate, weightKg: isNaN(weight) ? null : weight, status: t.Status,
+  };
+}
