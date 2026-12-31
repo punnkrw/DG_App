@@ -180,6 +180,22 @@ test('photo sizes: documents keep more detail, small photos are not enlarged', (
   assert.deepEqual(plain(fitSize(800, 600, 1600)), { width: 800, height: 600 });
 });
 
+test('up to 15 documents per step, with one new empty slot after each photo', () => {
+  const web = loadGas(['../web/js/ui.js', '../web/js/steps.js', '../web/js/driver-trip.js', '../web/js/driver-home.js']);
+  const slots = docs => [...web.tripHTML({ tripId: 'T', status: 'S1', round: 1, company: 'PJW', destCode: 'MRS', plate: '', weightKg: null, steps: [],
+    photos: docs.map(n => ({ field: 'S2_Doc_' + n, version: 1, thumbUrl: null })) }).matchAll(/data-shoot="S2_Doc_(\d+)" *\n/g)].map(m => Number(m[1]));
+  const upTo = n => Array.from({ length: n }, (_, i) => i + 1);
+  assert.deepEqual(slots([]), [1, 2]);
+  assert.deepEqual(slots([1, 2, 3]), [1, 2, 3, 4]);
+  assert.deepEqual(slots([1, 3]), [1, 2, 3]);
+  assert.deepEqual(slots(upTo(15)), upTo(15));
+  const { upload, submit } = setup();
+  STEP1.forEach(f => upload(f));
+  submit(1);
+  assert.equal(upload('S2_Doc_15').version, 1);
+  assert.equal(codeOf(() => upload('S2_Doc_16')), 'BAD_FIELD');
+});
+
 test('the confirm button waits for every required photo, and for running uploads', () => {
   const web = loadGas(['../web/js/ui.js', '../web/js/steps.js', '../web/js/driver-trip.js', '../web/js/driver-home.js']);
   const trip = fields => ({ tripId: 'T', status: 'Planned', round: 1, company: 'PJW', destCode: 'MRS', plate: '', weightKg: null, steps: [],

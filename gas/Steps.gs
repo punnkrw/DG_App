@@ -58,6 +58,66 @@ const STEPS = [
         "field": "S2_Doc_3",
         "label": "เอกสาร 3",
         "required": false
+      },
+      {
+        "field": "S2_Doc_4",
+        "label": "เอกสาร 4",
+        "required": false
+      },
+      {
+        "field": "S2_Doc_5",
+        "label": "เอกสาร 5",
+        "required": false
+      },
+      {
+        "field": "S2_Doc_6",
+        "label": "เอกสาร 6",
+        "required": false
+      },
+      {
+        "field": "S2_Doc_7",
+        "label": "เอกสาร 7",
+        "required": false
+      },
+      {
+        "field": "S2_Doc_8",
+        "label": "เอกสาร 8",
+        "required": false
+      },
+      {
+        "field": "S2_Doc_9",
+        "label": "เอกสาร 9",
+        "required": false
+      },
+      {
+        "field": "S2_Doc_10",
+        "label": "เอกสาร 10",
+        "required": false
+      },
+      {
+        "field": "S2_Doc_11",
+        "label": "เอกสาร 11",
+        "required": false
+      },
+      {
+        "field": "S2_Doc_12",
+        "label": "เอกสาร 12",
+        "required": false
+      },
+      {
+        "field": "S2_Doc_13",
+        "label": "เอกสาร 13",
+        "required": false
+      },
+      {
+        "field": "S2_Doc_14",
+        "label": "เอกสาร 14",
+        "required": false
+      },
+      {
+        "field": "S2_Doc_15",
+        "label": "เอกสาร 15",
+        "required": false
       }
     ]
   },
@@ -98,6 +158,66 @@ const STEPS = [
       {
         "field": "S4_Doc_3",
         "label": "เอกสาร 3",
+        "required": false
+      },
+      {
+        "field": "S4_Doc_4",
+        "label": "เอกสาร 4",
+        "required": false
+      },
+      {
+        "field": "S4_Doc_5",
+        "label": "เอกสาร 5",
+        "required": false
+      },
+      {
+        "field": "S4_Doc_6",
+        "label": "เอกสาร 6",
+        "required": false
+      },
+      {
+        "field": "S4_Doc_7",
+        "label": "เอกสาร 7",
+        "required": false
+      },
+      {
+        "field": "S4_Doc_8",
+        "label": "เอกสาร 8",
+        "required": false
+      },
+      {
+        "field": "S4_Doc_9",
+        "label": "เอกสาร 9",
+        "required": false
+      },
+      {
+        "field": "S4_Doc_10",
+        "label": "เอกสาร 10",
+        "required": false
+      },
+      {
+        "field": "S4_Doc_11",
+        "label": "เอกสาร 11",
+        "required": false
+      },
+      {
+        "field": "S4_Doc_12",
+        "label": "เอกสาร 12",
+        "required": false
+      },
+      {
+        "field": "S4_Doc_13",
+        "label": "เอกสาร 13",
+        "required": false
+      },
+      {
+        "field": "S4_Doc_14",
+        "label": "เอกสาร 14",
+        "required": false
+      },
+      {
+        "field": "S4_Doc_15",
+        "label": "เอกสาร 15",
         "required": false
       }
     ]

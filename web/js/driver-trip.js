@@ -21,6 +21,13 @@ function photoOf(t, field) {
   return { has: version > 0, version, url: shot.url, state: shot.state, error: shot.error };
 }
 
+// Required fields, every field with a photo, and the first empty optional one: a new slot appears after each photo.
+function shownFields(t, step) {
+  const used = f => { const p = photoOf(t, f.field); return p.has || !!p.state; };
+  const next = step.fields.find(f => !f.required && !used(f));
+  return step.fields.filter(f => f.required || f === next || used(f));
+}
+
 function photoHTML(t, f) {
   const p = photoOf(t, f.field);
   const pic = p.url ? `<img src="${esc(p.url)}" alt="">`
@@ -59,7 +66,7 @@ function tripHTML(t) {
         : state ? 'ขั้นถัดไป' : `ส่งขั้น ${s.step - 1} ก่อน`;
       return `<section class="card ${state}"><div class="step-h"><span class="step-n">${state === 'done' ? icon('check') : s.step}</span>
           <div><h2 class="title-m">ขั้น ${s.step} · ${s.name}</h2><p class="body-m muted">${sub}</p></div></div>
-        ${state ? `<div class="tiles">${s.fields.map(f => photoHTML(t, f)).join('')}</div>` : ''}
+        ${state ? `<div class="tiles">${shownFields(t, s).map(f => photoHTML(t, f)).join('')}</div>` : ''}
         ${state === 'cur' ? submitHTML(t, s) : ''}</section>`;
     }).join('')}</div>
     ${wanted ? `<button class="btn btn-confirm fab" data-shoot="${wanted.field}">${icon('photo_camera')}ถ่าย${wanted.label}</button>` : ''}`;
