@@ -93,13 +93,7 @@ function driverTrips_(req) {
 
 // One own trip with the time of every sent step and the latest photo of every field.
 function driverTrip_(req) {
-  const me = driverCode_(requireDriver_(req).driver);
-  const trip = req.tripId && readDisplayRows_('Trips').find(t => t.TripID === req.tripId);
-  // One answer for unknown and other drivers' trips, so ids cannot be probed.
-  if (!trip || trip.DriverCode !== me || !driverCanOpen(trip.ScheduledAt, trip.Status, nowBangkok_())) {
-    throw new ApiError('TRIP_NOT_FOUND', 'เปิดเที่ยวนี้ไม่ได้ แผนอาจเปลี่ยนไปแล้ว กรุณาดูแผนล่าสุด');
-  }
-
+  const trip = ownTrip_(driverCode_(requireDriver_(req).driver), req.tripId).trip;
   const steps = readRows_('Steps').filter(s => s.TripID === trip.TripID)
     .map(s => ({ step: Number(s.Step), submittedAt: iso_(s.SubmittedAt) }));
   const photos = readRows_('Photos').filter(p => p.TripID === trip.TripID);
@@ -113,6 +107,19 @@ function driverTrip_(req) {
     steps: steps,
     photos: photos.map(p => ({ field: p.Field, version: Number(p.Version), thumbUrl: thumbs[p.ItemId] || null })),
   });
+}
+
+// The driver's own trip as a display row, with its row number in the sheet. Read again on every request,
+// so a changed DriverCode or a cancelled trip applies at once.
+function ownTrip_(me, tripId) {
+  const rows = readDisplayRows_('Trips');
+  const i = tripId ? rows.findIndex(t => t.TripID === tripId) : -1;
+  const trip = rows[i];
+  // One answer for unknown and other drivers' trips, so ids cannot be probed.
+  if (!trip || trip.DriverCode !== me || !driverCanOpen(trip.ScheduledAt, trip.Status, nowBangkok_())) {
+    throw new ApiError('TRIP_NOT_FOUND', 'เปิดเที่ยวนี้ไม่ได้ แผนอาจเปลี่ยนไปแล้ว กรุณาดูแผนล่าสุด');
+  }
+  return { trip: trip, row: i + 2 };
 }
 
 function driverCode_(row) {

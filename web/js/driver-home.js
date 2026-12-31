@@ -1,4 +1,4 @@
-// The approved driver's tabs: delivery plan, profile and own trips, plus the trip page.
+// The approved driver's tabs: delivery plan, profile and own trips. The trip page is in driver-trip.js.
 // The *HTML functions only turn API data into markup, so tests can run them in Node.
 
 const ROUNDS = [
@@ -73,7 +73,7 @@ function tripCardHTML(t) {
     <span><span class="body-m muted">${thaiDate(t.scheduledAt.slice(0, 10))}</span><br><span class="title-l">${esc(t.destName)}</span>
       <span class="meta body-m muted">${tripFacts(t)}</span></span>
     <span class="prog">${STEPS.map(s => `<span class="${s.step <= n ? 'on' : s.step === n + 1 ? 'next' : ''}"><i></i>${s.name}</span>`).join('')}</span>
-    <span class="card-foot">${n < STEPS.length ? `ขั้นถัดไป: ${STEPS[n].name}` : 'ดูรูปที่ส่งแล้ว'}${icon('chevron_right')}</span>
+    <span class="card-foot">${n < STEPS.length ? `ขั้นถัดไป: ${STEPS[n].name}` : 'ดูรูปและแก้ไข'}${icon('chevron_right')}</span>
   </button>`;
 }
 
@@ -83,30 +83,6 @@ function tripsHTML({ trips }) {
       <p class="body-m muted">เมื่อแอดมินจัดเที่ยวให้คุณ เที่ยวจะแสดงที่นี่ก่อนเวลาแผน 24 ชั่วโมง</p></div>`;
   }
   return `<div class="trips">${trips.map(tripCardHTML).join('')}</div>`;
-}
-
-function photoHTML(field, photo) {
-  const box = photo && photo.thumbUrl
-    ? `<img src="${esc(photo.thumbUrl)}" alt="">`
-    : `<span class="ph">${icon(photo ? 'image' : field.field.includes('_Doc_') ? 'description' : 'photo_camera')}</span>`;
-  const note = photo ? (photo.version > 1 ? `แก้ไขครั้งที่ ${photo.version - 1}` : 'มีรูปแล้ว') : field.required ? 'บังคับ' : 'ไม่บังคับ';
-  return `<figure class="tile">${box}<figcaption>${field.label} <span class="muted">· ${note}</span></figcaption></figure>`;
-}
-
-// Taking and confirming photos is added to this page in task 3.7.
-function tripHTML(t) {
-  const next = sentSteps(t.status) + 1;
-  return `<button class="back" data-back>${icon('arrow_back')}กลับ</button>
-    <div class="trips"><div class="card"><div class="row-wrap"><span class="chip chip-round">รอบ ${t.round}</span>${statusChip(t.status)}</div>
-      <div class="meta body-m">${tripFacts(t)}</div></div>
-    ${STEPS.map(s => {
-      const sent = t.steps.find(x => x.step === s.step);
-      const state = s.step < next ? 'done' : s.step === next ? 'cur' : '';
-      const sub = state === 'done' ? `ส่งแล้ว${sent ? ` ${sent.submittedAt.slice(11, 16)} น.` : ''}` : state ? 'ขั้นถัดไป' : `ส่งขั้น ${s.step - 1} ก่อน`;
-      return `<section class="card ${state}"><div class="step-h"><span class="step-n">${state === 'done' ? icon('check') : s.step}</span>
-          <div><h2 class="title-m">ขั้น ${s.step} · ${s.name}</h2><p class="body-m muted">${sub}</p></div></div>
-        ${state ? `<div class="tiles">${s.fields.map(f => photoHTML(f, t.photos.find(p => p.field === f.field))).join('')}</div>` : ''}</section>`;
-    }).join('')}</div>`;
 }
 
 function profileHTML(me) {
@@ -143,15 +119,20 @@ function showHome(me) {
     openTab();
   };
   view.onclick = onHomeClick;
+  document.getElementById('camera').onchange = onCamera;
   // The phone's back button returns from a trip to the tabs instead of closing the page.
   window.onpopstate = () => (history.state ? openTrip(history.state.tripId) : openTab());
   openTab();
 }
 
 function onHomeClick(e) {
-  const el = e.target.closest('[data-trip], [data-closed], [data-mine], [data-back]');
+  const el = e.target.closest('[data-trip], [data-closed], [data-mine], [data-back], [data-shoot], [data-retry], [data-submit]');
   if (!el) return;
+  const tripId = history.state && history.state.tripId;
   if ('back' in el.dataset) history.back();
+  else if (el.dataset.shoot) shoot(tripId, el.dataset.shoot);
+  else if (el.dataset.retry) enqueue(shots[tripId + ' ' + el.dataset.retry]);
+  else if (el.dataset.submit) askSubmit(tripId, Number(el.dataset.submit));
   else if (el.dataset.mine) {
     home.onlyMine = el.dataset.mine === '1';
     view.innerHTML = TABS.calendar.html(home.data.calendar);

@@ -117,7 +117,7 @@ function alertStorageAuth_(reason) {
 }
 
 // Calls Graph. On 401 it refreshes the access token once and retries.
-// opts: { json, bytes, contentType, allow404 }
+// opts: { json, bytes, contentType, allow404, allow409 }; an allowed 404 or 409 returns null.
 function graph_(method, path, opts) {
   opts = opts || {};
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -136,7 +136,7 @@ function graph_(method, path, opts) {
       alertStorageAuth_('Graph ตอบ 401');
       throw storageAuthError_();
     }
-    if (code === 404 && opts.allow404) return null;
+    if ((code === 404 && opts.allow404) || (code === 409 && opts.allow409)) return null;
     if (code >= 300) throw new Error('Graph ' + method + ' ' + path + ' returned ' + code + ': ' + res.getContentText());
     const text = res.getContentText();
     return text ? JSON.parse(text) : {};
@@ -144,7 +144,10 @@ function graph_(method, path, opts) {
 }
 
 // Drive path like 'DG-Reports/2026/11/x.jpg' to the Graph form 'root:/DG-Reports/2026/11/x.jpg:'.
-function drivePath_(path) {
+// folder may also be { id } of an existing folder, which keeps working when the plan (and so the path) changes.
+function drivePath_(folder, name) {
+  if (folder.id) return '/me/drive/items/' + folder.id + (name ? ':/' + encodeURIComponent(name) + ':' : '');
+  const path = name ? folder + '/' + name : folder;
   return '/me/drive/root:/' + path.split('/').map(encodeURIComponent).join('/') + ':';
 }
 
@@ -158,23 +161,26 @@ function tripFolderPath_(trip) {
 
 // Simple upload (< 4 MB). Missing parent folders are created by OneDrive.
 // Returns { itemId, folderId }; folderId is the trip folder.
-function uploadJpeg_(folderPath, fileName, bytes) {
-  const item = graph_('put', drivePath_(folderPath + '/' + fileName) + '/content', { bytes: bytes, contentType: 'image/jpeg' });
+function uploadJpeg_(folder, fileName, bytes) {
+  const put = allow409 => graph_('put', drivePath_(folder, fileName) + '/content',
+    { bytes: bytes, contentType: 'image/jpeg', allow409: allow409 });
+  // 409: a parallel upload was creating the same folder. It exists by the second try.
+  const item = put(true) || put(false);
   return { itemId: item.id, folderId: item.parentReference.id };
 }
 
 // Moves an existing file into the trip's _history folder under a new name. The item id stays the same.
-function moveToHistory_(itemId, folderPath, newName) {
-  const historyId = ensureFolder_(folderPath, '_history');
+function moveToHistory_(itemId, folder, newName) {
+  const historyId = ensureFolder_(folder, '_history');
   graph_('patch', '/me/drive/items/' + itemId, { json: { parentReference: { id: historyId }, name: newName } });
 }
 
-function ensureFolder_(parentPath, name) {
-  const existing = graph_('get', drivePath_(parentPath + '/' + name), { allow404: true });
-  if (existing) return existing.id;
-  return graph_('post', drivePath_(parentPath) + '/children', {
-    json: { name: name, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' },
-  }).id;
+function ensureFolder_(parent, name) {
+  const find = allow404 => graph_('get', drivePath_(parent, name), { allow404: allow404 });
+  const folder = find(true) || graph_('post', drivePath_(parent) + '/children', {
+    json: { name: name, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }, allow409: true,
+  }) || find(false); // 409: a parallel request created it first
+  return folder.id;
 }
 
 // Short-lived, pre-authenticated links. Microsoft keeps them valid about an hour; we reuse them for 45 minutes.

@@ -132,7 +132,7 @@ test('tripThumbnails_ lists the folder once, then uses the cache', () => {
 });
 
 test('the driver page escapes sheet text and opens only trips the backend allows', () => {
-  const web = loadGas(['../web/js/ui.js', '../web/js/steps.js', '../web/js/driver-home.js']);
+  const web = loadGas(['../web/js/ui.js', '../web/js/steps.js', '../web/js/driver-trip.js', '../web/js/driver-home.js']);
   const cal = plain(setup().gas.driverCalendar_({}));
   cal.trips[1].destCode = '<b>';
   const html = web.calendarHTML(cal, false);

@@ -49,6 +49,18 @@ function keyRows_(sheetName, values) {
     .map(v => Object.fromEntries(SCHEMA[sheetName].map((h, i) => [h, v[i] === undefined ? '' : v[i]])));
 }
 
+function appendRow_(sheetName, record) {
+  const sheet = ss_().getSheetByName(sheetName);
+  const values = SCHEMA[sheetName].map(h => (record[h] === undefined ? '' : record[h]));
+  sheet.getRange(sheet.getLastRow() + 1, 1, 1, values.length).setValues([values]);
+}
+
+// Writes only the given columns of one row, e.g. updateRow_('Trips', 5, { Status: 'S1' }).
+function updateRow_(sheetName, row, changes) {
+  const sheet = ss_().getSheetByName(sheetName);
+  Object.keys(changes).forEach(h => sheet.getRange(row, SCHEMA[sheetName].indexOf(h) + 1).setValue(changes[h]));
+}
+
 function configValue_(key, fallback) {
   const row = readRows_('Config').find(r => r.Key === key);
   return row && row.Value !== '' ? String(row.Value) : fallback;
