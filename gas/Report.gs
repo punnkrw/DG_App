@@ -11,12 +11,17 @@ function photoUpload_(req) {
   const trip = ownTrip_(me, req.tripId).trip;
   checkStepOrder_(trip.TripID, step.step);
   const bytes = decodeJpeg_(req.dataBase64);
+  const original = req.originalBase64 && req.field.indexOf('_Doc_') > 0 ? decodeJpeg_(req.originalBase64) : null;
 
   // OneDrive work stays outside the lock. The old file moves first, because uploading to the same name
   // would overwrite it. Repeating after a failure is safe: the old file just gets the same name again.
   const folder = trip.FolderItemId ? { id: trip.FolderItemId } : tripFolderPath_(trip);
   const fileName = req.field + '.jpg';
   const old = findPhoto_(trip.TripID, req.field);
+  // The uncropped photo of a document. Each version has its own name, so nothing needs to move to _history.
+  if (original) {
+    uploadJpeg_(folder, '_original/' + req.field + '_v' + (old ? Number(old.photo.Version) + 1 : 1) + '.jpg', original);
+  }
   const oldName = old && req.field + '_v' + old.photo.Version + '.jpg';
   if (old) moveToHistory_(old.photo.ItemId, folder, oldName);
   const item = uploadJpeg_(folder, fileName, bytes);
@@ -78,16 +83,16 @@ function findPhoto_(tripId, field) {
   return i < 0 ? null : { photo: rows[i], row: i + 2 };
 }
 
-function decodeJpeg_(dataBase64) {
+function decodeJpeg_(dataBase64, maxBytes = MAX_PHOTO_BYTES) {
   if (typeof dataBase64 !== 'string' || !dataBase64) throw new ApiError('BAD_PHOTO', 'ไม่พบรูป กรุณาถ่ายใหม่');
-  const tooBig = () => new ApiError('PHOTO_TOO_BIG', 'รูปใหญ่เกิน 4 MB กรุณาถ่ายใหม่');
-  if (dataBase64.length > Math.ceil(MAX_PHOTO_BYTES / 3) * 4) throw tooBig();
+  const tooBig = () => new ApiError('PHOTO_TOO_BIG', 'รูปใหญ่เกิน ' + maxBytes / 1024 / 1024 + ' MB กรุณาถ่ายใหม่');
+  if (dataBase64.length > Math.ceil(maxBytes / 3) * 4) throw tooBig();
   let bytes = [];
   try { bytes = Utilities.base64Decode(dataBase64); } catch (err) { /* refused below */ }
   // Apps Script bytes are signed. Every JPEG starts with FF D8 FF.
   if (![0xFF, 0xD8, 0xFF].every((b, i) => (bytes[i] & 0xFF) === b)) {
     throw new ApiError('BAD_PHOTO', 'ไฟล์นี้ไม่ใช่รูป JPEG กรุณาถ่ายใหม่');
   }
-  if (bytes.length > MAX_PHOTO_BYTES) throw tooBig();
+  if (bytes.length > maxBytes) throw tooBig();
   return bytes;
 }

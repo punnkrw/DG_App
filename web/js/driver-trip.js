@@ -3,6 +3,7 @@
 const MAX_UPLOADS = 3;
 
 // Photos taken on this phone, by 'tripId field': { state: 'busy' | 'failed' | 'done', url, blob, version, error }.
+// A cropped document also has original: the whole photo, kept in OneDrive only.
 // They live outside the page HTML, so moving between tabs does not stop or lose an upload.
 const shots = {};
 const queue = [];
@@ -87,12 +88,18 @@ async function onCamera(e) {
   const before = shots[key];
   const shot = shots[key] = { state: 'busy', tripId, field, version: before && before.version };
   drawTrip(tripId);
-  try {
-    shot.blob = await shrinkPhoto(file, field);
-  } catch (err) {
+  const undo = () => {
     if (before) shots[key] = before;
     else delete shots[key];
     drawTrip(tripId);
+  };
+  try {
+    const photo = field.includes('_Doc_') ? await scanDocument(file, field, () => shoot(tripId, field))
+      : { blob: await shrinkPhoto(file, field) };
+    if (!photo) return undo();
+    Object.assign(shot, photo);
+  } catch (err) {
+    undo();
     snack(err.message);
     return;
   }
@@ -118,8 +125,9 @@ function pump() {
 async function upload(shot) {
   try {
     const dataBase64 = await blobToBase64(shot.blob);
-    const res = await api('photo.upload', { tripId: shot.tripId, field: shot.field, dataBase64 });
-    Object.assign(shot, { state: 'done', version: res.version, blob: null });
+    const originalBase64 = shot.original ? await blobToBase64(shot.original) : undefined;
+    const res = await api('photo.upload', { tripId: shot.tripId, field: shot.field, dataBase64, originalBase64 });
+    Object.assign(shot, { state: 'done', version: res.version, blob: null, original: null });
   } catch (err) {
     // The photo stays in memory for "try again".
     Object.assign(shot, { state: 'failed', error: err.message });

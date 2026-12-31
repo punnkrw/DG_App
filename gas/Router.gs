@@ -16,6 +16,8 @@ const ACTIONS = {
   'driver.calendar': req => driverCalendar_(req),
   'driver.trips': req => driverTrips_(req),
   'driver.trip': req => driverTrip_(req),
+  'driver.history': req => driverHistory_(req),
+  'driver.setPhoto': req => driverSetPhoto_(req),
   'photo.upload': req => photoUpload_(req),
   'step.submit': req => stepSubmit_(req),
 };

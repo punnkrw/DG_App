@@ -82,6 +82,21 @@ test('a replacement that fails halfway loses nothing and works on retry', () => 
   assert.equal(drive.files.I2, 'S1_Photo_Ticket.jpg');
 });
 
+test('a cropped document keeps its original, one file per version, and only the cropped one is recorded', () => {
+  const { upload, submit, sheets, drive } = setup();
+  STEP1.forEach(f => upload(f, { originalBase64: JPEG })); // ignored: not documents
+  submit(1);
+  const first = Object.keys(drive.files).length;
+  assert.equal(codeOf(() => upload('S2_Doc_1', { originalBase64: Buffer.from('PNG!').toString('base64') })), 'BAD_PHOTO');
+  assert.equal(Object.keys(drive.files).length, first);
+  upload('S2_Doc_1', { originalBase64: JPEG });
+  upload('S2_Doc_1', { originalBase64: JPEG });
+  assert.deepEqual(Object.values(drive.files).filter(n => n.includes('Doc')).sort(),
+    ['S2_Doc_1.jpg', '_history/S2_Doc_1_v1.jpg', '_original/S2_Doc_1_v1.jpg', '_original/S2_Doc_1_v2.jpg']);
+  const row = sheets.Photos.rows.find(r => r[1] === 'S2_Doc_1');
+  assert.equal(drive.files[row[2]], 'S2_Doc_1.jpg');
+});
+
 test('bad fields, files, trips and later steps are refused without writing', () => {
   const { upload, sheets, drive } = setup();
   assert.equal(codeOf(() => upload('S9_Photo_X')), 'BAD_FIELD');
@@ -147,6 +162,10 @@ test('OneDrive calls survive a parallel request creating the same folder', () =>
   gas.graph_ = (m, p) => { calls.push(m + ' ' + p); return answers.shift(); };
   assert.deepEqual(plain(gas.uploadJpeg_('A/B c', 'x.jpg', [])), { itemId: 'I', folderId: 'F' });
   assert.deepEqual(calls, Array(2).fill('put /me/drive/root:/A/B%20c/x.jpg:/content'));
+  calls.length = 0;
+  answers.push({ id: 'I', parentReference: { id: 'F' } });
+  gas.uploadJpeg_({ id: 'F' }, '_original/x y.jpg', []);
+  assert.deepEqual(calls, ['put /me/drive/items/F:/_original/x%20y.jpg:/content']);
   calls.length = 0;
   answers.push(null, null, { id: 'H' });
   assert.equal(gas.ensureFolder_({ id: 'F' }, '_history'), 'H');

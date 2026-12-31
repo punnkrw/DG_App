@@ -145,8 +145,9 @@ function graph_(method, path, opts) {
 
 // Drive path like 'DG-Reports/2026/11/x.jpg' to the Graph form 'root:/DG-Reports/2026/11/x.jpg:'.
 // folder may also be { id } of an existing folder, which keeps working when the plan (and so the path) changes.
+// name may include a subfolder: '_original/x.jpg'.
 function drivePath_(folder, name) {
-  if (folder.id) return '/me/drive/items/' + folder.id + (name ? ':/' + encodeURIComponent(name) + ':' : '');
+  if (folder.id) return '/me/drive/items/' + folder.id + (name ? ':/' + name.split('/').map(encodeURIComponent).join('/') + ':' : '');
   const path = name ? folder + '/' + name : folder;
   return '/me/drive/root:/' + path.split('/').map(encodeURIComponent).join('/') + ':';
 }

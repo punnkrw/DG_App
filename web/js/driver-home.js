@@ -1,4 +1,4 @@
-// The approved driver's tabs: delivery plan, profile and own trips. The trip page is in driver-trip.js.
+// The approved driver's tabs: delivery plan, profile, own trips and past results. The trip page is in driver-trip.js.
 // The *HTML functions only turn API data into markup, so tests can run them in Node.
 
 const ROUNDS = [
@@ -89,7 +89,67 @@ function profileHTML(me) {
   return `<div class="card"><dl class="facts">
     <div><dt class="body-m muted">รหัสพนักงาน</dt><dd>${esc(me.driver.driverCode)}</dd></div>
     <div><dt class="body-m muted">สถานะ</dt><dd>ใช้งานได้</dd></div>
-    <div><dt class="body-m muted">บัญชี LINE</dt><dd>${esc(me.lineName)}</dd></div></dl></div>`;
+    <div><dt class="body-m muted">บัญชี LINE</dt><dd>${esc(me.lineName)}</dd></div></dl></div>
+    <p class="card body-m visible-note">ลูกค้าเห็นรูปโปรไฟล์ ชื่อ และรหัสของคุณ พร้อมรูปและเวลาที่คุณส่งในแต่ละขั้น แต่ไม่เห็นบัญชี LINE หรือเบอร์โทรของคุณ</p>`;
+}
+
+// The title area of the profile tab: photo with a change button, job title and name.
+function profileHeadHTML(me, busy) {
+  const hint = busy ? 'กำลังอัปโหลด…' : me.photoUrl ? 'แตะรูปเพื่อเปลี่ยน' : 'แตะเพื่อเพิ่มรูปโปรไฟล์';
+  return `<div class="me-head"><button class="avatar-btn" id="avatar-btn" aria-label="เปลี่ยนรูปโปรไฟล์" ${busy ? 'disabled' : ''}>
+      <span class="avatar">${me.photoUrl ? `<img src="${esc(me.photoUrl)}" alt="">` : icon('person')}</span>
+      <span class="avatar-edit">${icon('photo_camera', 'sm')}</span></button>
+    <div><p class="body-m">${ROLE.replace(' · ', '<br>')}</p><h1 class="headline-m me-name">${esc(me.driver.name)}</h1>
+      <p class="body-m" role="status">${hint}</p></div></div>`;
+}
+
+function drawProfileHead() {
+  if (home.tab !== 'me' || history.state) return;
+  document.querySelector('.large-title').innerHTML = profileHeadHTML(home.me, home.photoBusy);
+  document.getElementById('avatar-btn').onclick = () => {
+    const input = document.getElementById('avatar-file');
+    input.value = ''; // so the same file can be chosen again
+    input.click();
+  };
+}
+
+async function onAvatar(e) {
+  const file = e.target.files[0];
+  if (!file || home.photoBusy) return;
+  home.photoBusy = true;
+  drawProfileHead();
+  try {
+    const blob = await profilePhoto(file);
+    await api('driver.setPhoto', { dataBase64: await blobToBase64(blob) });
+    home.me.photoUrl = URL.createObjectURL(blob);
+    snack('เปลี่ยนรูปโปรไฟล์แล้ว');
+  } catch (err) {
+    if (!relogin(err)) snack(err.message);
+  }
+  home.photoBusy = false;
+  drawProfileHead();
+}
+
+/* ---------- past results ---------- */
+
+function historyHTML({ trips }) {
+  if (!trips.length) {
+    return `<div class="card empty">${icon('fact_check')}<h2 class="title-l">ยังไม่มีผลการปฏิบัติงาน</h2>
+      <p class="body-m muted">เที่ยวของคุณใน 7 วันล่าสุดจะแสดงที่นี่</p></div>`;
+  }
+  const days = [...new Set(trips.map(t => t.serviceDate))];
+  return days.map(day => `<h2 class="title-m hist-day">${thaiDate(day)}</h2><div class="trips">${
+    trips.filter(t => t.serviceDate === day).map(historyCardHTML).join('')}</div>`).join('');
+}
+
+function historyCardHTML(t) {
+  return `<section class="card"><div class="row-wrap"><span class="title-m hist-title">${esc(t.scheduledAt.slice(11))} · ${esc(t.destName)}</span>
+      <span class="chip chip-round">รอบ ${t.round}</span>${statusChip(t.status)}</div>
+    <div class="meta body-m muted">${tripFacts(t)}</div>
+    <dl class="facts hist-steps">${STEPS.map(s => {
+      const sent = t.steps.find(x => x.step === s.step);
+      return `<div><dt class="body-m">${s.step}. ${s.name}</dt><dd>${sent ? `${sent.submittedAt.slice(11, 16)} น.` : '–'}</dd></div>`;
+    }).join('')}</dl></section>`;
 }
 
 /* ---------- navigation ---------- */
@@ -97,15 +157,16 @@ function profileHTML(me) {
 const TABS = {
   calendar: { icon: 'calendar_month', label: 'แผนส่งสินค้า', title: ['แผนส่งสินค้า', 'Delivery Plan'],
     action: 'driver.calendar', html: data => calendarHTML(data, home.onlyMine) },
-  me: { icon: 'person', label: 'ผู้ปฏิบัติงาน', html: () => profileHTML(home.me) },
+  me: { icon: 'person', label: 'ผู้ปฏิบัติงาน', head: () => drawProfileHead(), html: () => profileHTML(home.me) },
   trips: { icon: 'route', label: 'บริการขนส่ง<br>ประจำวัน', title: ['บริการขนส่งประจำวัน', 'Delivery Service'],
     action: 'driver.trips', html: tripsHTML },
+  history: { icon: 'fact_check', label: 'ผลการ<br>ปฏิบัติงาน', title: ['ตรวจสอบการปฏิบัติงานย้อนหลัง', '7 วันล่าสุด'],
+    action: 'driver.history', html: historyHTML },
 };
-const home = { me: null, tab: 'calendar', onlyMine: false, data: {}, request: 0 };
+const home = { me: null, tab: 'calendar', onlyMine: false, data: {}, request: 0, photoBusy: false };
 
 function showHome(me) {
   home.me = me;
-  TABS.me.title = [me.driver.name, ROLE];
   history.replaceState(null, ''); // a reload while on a trip page starts again from the tabs
   const nav = document.getElementById('nav');
   nav.innerHTML = Object.entries(TABS).map(([id, t]) =>
@@ -120,8 +181,13 @@ function showHome(me) {
   };
   view.onclick = onHomeClick;
   document.getElementById('camera').onchange = onCamera;
+  document.getElementById('avatar-file').onchange = onAvatar;
   // The phone's back button returns from a trip to the tabs instead of closing the page.
-  window.onpopstate = () => (history.state ? openTrip(history.state.tripId) : openTab());
+  window.onpopstate = () => {
+    closeScan();
+    if (history.state) openTrip(history.state.tripId);
+    else openTab();
+  };
   openTab();
 }
 
@@ -152,7 +218,8 @@ function openTab() {
     if (b.dataset.tab === id) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   });
-  setTitle(...tab.title);
+  if (tab.head) tab.head();
+  else setTitle(...tab.title);
   window.scrollTo(0, 0);
   if (tab.action) show(id, tab.action, {}, tab.html, openTab);
   else {

@@ -91,6 +91,17 @@ test('driver.trips lists only own trips that can be opened, in time order', () =
   });
 });
 
+test('driver.history lists own trips of the last 7 days, newest first, with step times', () => {
+  const { gas } = setup();
+  const { trips } = plain(gas.driverHistory_({}));
+  assert.deepEqual(trips.map(t => t.tripId), ['MINE', 'YDAY', 'LATE', 'OLD']); // no cancelled, future or undated trips
+  assert.deepEqual(trips[0].steps, [{ step: 1, submittedAt: 'iso:step-time' }]);
+  gas.nowBangkok_ = () => '2026-11-08 12:00';
+  assert.deepEqual(plain(gas.driverHistory_({})).trips.map(t => t.tripId).slice(-2), ['LATE', 'OLD']); // day 7
+  gas.nowBangkok_ = () => '2026-11-09 12:00';
+  assert.deepEqual(plain(gas.driverHistory_({})).trips.map(t => t.tripId), ['FAR', 'NEXT', 'MINE', 'YDAY']); // day 8
+});
+
 test('driver.trip returns step times and photos of that trip only', () => {
   const t = plain(setup().gas.driverTrip_({ tripId: 'MINE' }));
   assert.deepEqual(t.steps, [{ step: 1, submittedAt: 'iso:step-time' }]);
@@ -110,10 +121,10 @@ test('driver.trip still opens when OneDrive is down', () => {
   assert.deepEqual(plain(gas.driverTrip_({ tripId: 'MINE' })).photos.map(p => p.thumbUrl), [null, null]);
 });
 
-test('all three actions need an approved driver', () => {
+test('all four actions need an approved driver', () => {
   const { gas, user } = setup();
   user.userId = 'U-stranger';
-  [gas.driverCalendar_, gas.driverTrips_, gas.driverTrip_].forEach(fn =>
+  [gas.driverCalendar_, gas.driverTrips_, gas.driverTrip_, gas.driverHistory_].forEach(fn =>
     assert.equal(codeOf(() => fn({ tripId: 'MINE' })), 'NOT_DRIVER'));
 });
 
@@ -141,4 +152,15 @@ test('the driver page escapes sheet text and opens only trips the backend allows
   assert.equal((html.match(/data-closed="other"/g) || []).length, 1);
   assert.match(html, /Reserved/);
   assert.doesNotMatch(web.calendarHTML(cal, true), /D2/);
+});
+
+test('the results tab shows each step time and escapes sheet text', () => {
+  const web = loadGas(['../web/js/ui.js', '../web/js/steps.js', '../web/js/driver-trip.js', '../web/js/driver-home.js']);
+  const data = plain(setup().gas.driverHistory_({}));
+  data.trips[0].destName = '<b>';
+  data.trips[0].steps = [{ step: 1, submittedAt: '2026-11-03T21:58:00+07:00' }];
+  const html = web.historyHTML(data);
+  assert.match(html, /21:58 น\./);
+  assert.match(html, /&lt;b&gt;/);
+  assert.match(web.historyHTML({ trips: [] }), /ยังไม่มีผลการปฏิบัติงาน/);
 });
