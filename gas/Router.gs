@@ -20,6 +20,8 @@ const ACTIONS = {
   'driver.setPhoto': req => driverSetPhoto_(req),
   'photo.upload': req => photoUpload_(req),
   'step.submit': req => stepSubmit_(req),
+  'customer.trips': req => customerTrips_(req),
+  'customer.trip': req => customerTrip_(req),
 };
 
 function doPost(e) {

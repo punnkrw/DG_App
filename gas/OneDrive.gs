@@ -216,6 +216,26 @@ function tripThumbnails_(folderId, itemIds) {
   return urls;
 }
 
+// Thumbnail and full-size links for a trip's photos as { itemId: { thumbUrl, url } }, from one listing of the
+// trip folder. No $select here: Graph leaves downloadUrl out of a selected listing.
+function tripLinks_(folderId, itemIds) {
+  if (!folderId || !itemIds.length) return {};
+  const cache = CacheService.getScriptCache();
+  const links = {};
+  itemIds.forEach(id => { links[id] = { thumbUrl: cache.get('th:medium:' + id), url: cache.get('dl:' + id) }; });
+  if (itemIds.some(id => !links[id].thumbUrl || !links[id].url)) {
+    graph_('get', '/me/drive/items/' + folderId + '/children?$expand=thumbnails').value.forEach(item => {
+      if (!links[item.id]) return;
+      const set = item.thumbnails && item.thumbnails[0];
+      const fresh = { thumbUrl: set && set.medium ? set.medium.url : null, url: item['@microsoft.graph.downloadUrl'] || null };
+      links[item.id] = fresh;
+      if (fresh.thumbUrl) cache.put('th:medium:' + item.id, fresh.thumbUrl, LINK_CACHE_SECONDS);
+      if (fresh.url) cache.put('dl:' + item.id, fresh.url, LINK_CACHE_SECONDS);
+    });
+  }
+  return links;
+}
+
 function cachedLink_(key, fetchUrl) {
   const cache = CacheService.getScriptCache();
   const hit = cache.get(key);
