@@ -146,7 +146,8 @@ test('the plan table counts today without cancelled trips and escapes sheet text
   const html = web.todayHTML(d);
   assert.match(html, /<b>2<\/b>ทั้งหมด/);
   assert.match(html, /&lt;b&gt;/);
-  assert.doesNotMatch(html, /red;x|data-trip/); // view only
+  assert.doesNotMatch(html, /red;x/);
+  assert.deepEqual([...html.matchAll(/data-trip="([\w-]+)"/g)].map(m => m[1]), ['RUN', 'PSF', 'TONIGHT']); // GONE is cancelled
   assert.match(html, /เริ่มวิ่งแล้วคืนนี้/);
 });
 

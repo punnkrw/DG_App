@@ -111,7 +111,7 @@ function render() {
   if (page) {
     view.innerHTML = `<button class="back" data-back>${icon('arrow_back')}กลับ</button>${detail}`;
   } else {
-    const main = S.tab === 'today' ? todayHTML(data, S.gps)
+    const main = S.tab === 'today' ? todayHTML(data, S.gps, S.tripId)
       : calendarHTML(data, S.month || day.slice(0, 7), day) + dayTripsHTML(data, day, S.tripId);
     view.innerHTML = trip ? `<div class="split"><div>${main}</div>${detail}</div>` : main;
   }
@@ -222,10 +222,13 @@ function openTrip(tripId) {
 }
 
 function showTrip(tripId) {
+  const closed = S.tripId;
   S.tripId = tripId;
-  if (tripId) S.tab = 'calendar'; // trips open from this menu; browser history may come from the other one
   render();
   if (!wide.matches) window.scrollTo(0, 0);
+  // Keep the trip just opened (wide) or just closed in sight in the table or list it came from.
+  const row = [...view.querySelectorAll('[data-trip]')].find(el => el.dataset.trip === (tripId || closed));
+  if (row) row.scrollIntoView(wide.matches ? { block: 'nearest', inline: 'nearest' } : { block: 'center', inline: 'center' });
   if (tripId) loadTrip(tripId);
 }
 
@@ -288,6 +291,7 @@ document.querySelector('.appbar').insertAdjacentHTML('beforeend',
 document.getElementById('nav').innerHTML = Object.entries(TABS).map(([id, t]) =>
   `<button class="nav-item" data-tab="${id}">${icon(t.icon)}<span>${t.label}</span></button>`).join('');
 history.replaceState(null, ''); // a reload starts again from the tabs
+history.scrollRestoration = 'manual'; // showTrip() decides where to scroll
 if (token) {
   refresh();
   setInterval(tick, 1000);

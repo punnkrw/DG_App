@@ -62,9 +62,11 @@
     .ptable th small { display: block; font-weight: 500; }
     .ptable td { min-width: 112px; padding: 0; vertical-align: top; }
     .ptable tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--sc-lowest); }
-    .pc { display: grid; padding: 8px 10px; border-radius: var(--r-s); font-size: 12px; line-height: 17px; }
+    .pc { display: grid; width: 100%; padding: 8px 10px; border-radius: var(--r-s); font-size: 12px; line-height: 17px; }
     .pc + .pc { margin-top: 4px; }
     .pc b { font-size: 14px; }
+    @media (hover: hover) { button.pc:hover { filter: brightness(.95); } }
+    .pc[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--primary); }
     .pc-s { display: inline-flex; align-items: center; gap: 3px; margin-top: 4px; font-weight: 700; }
     .pc-s .ms { font-size: 15px; }
     .cancel { text-decoration: line-through; opacity: .6; }

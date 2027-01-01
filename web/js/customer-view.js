@@ -60,15 +60,18 @@ function fleetHTML(data, gps) {
 
 /* ---------- menu 1: today ---------- */
 
-function todayHTML(data, gps) {
+// selected is the trip open beside this page on a wide screen. Its detail has the map while it is running,
+// and there is only one map, so the fleet map steps aside.
+function todayHTML(data, gps, selected) {
+  const open = data.trips.find(t => t.tripId === selected);
   const c = counts(onDay(data, data.today));
   const tonight = addDaysTo(data.today, 1);
   return `<section class="card"><div class="sum-h"><h2 class="title-m">จำนวนเที่ยวบริการ · ${thaiDate(data.today)}</h2></div>
       <div class="kpis"><div class="kpi"><b>${c.all}</b>ทั้งหมด</div><div class="kpi"><b>${c.done}</b>เสร็จแล้ว</div>
         <div class="kpi"><b>${c.run}</b>กำลังวิ่ง</div><div class="kpi"><b>${c.plan}</b>ยังไม่เริ่ม</div></div>${barHTML(c)}</section>
-    ${fleetHTML(data, gps)}
-    ${planHTML(data, data.today, 'ตารางการขนส่งวันนี้')}
-    ${onDay(data, tonight).length ? planHTML(data, tonight, 'เริ่มวิ่งแล้วคืนนี้ · แผนของ') : ''}`;
+    ${open && running(open) ? '' : fleetHTML(data, gps)}
+    ${planHTML(data, data.today, 'ตารางการขนส่งวันนี้', selected)}
+    ${onDay(data, tonight).length ? planHTML(data, tonight, 'เริ่มวิ่งแล้วคืนนี้ · แผนของ', selected) : ''}`;
 }
 
 function cellStatusHTML(t) {
@@ -78,8 +81,8 @@ function cellStatusHTML(t) {
   return n ? `กำลังวิ่ง ${n}/${STEPS.length}` : 'ยังไม่เริ่ม';
 }
 
-// View only: trips open from the list in menu 2.
-function planHTML(data, day, title) {
+// Every trip opens its detail, except a cancelled one.
+function planHTML(data, day, title, selected) {
   const trips = onDay(data, day);
   const head = `<div class="sec-h"><h2 class="title-m">${title} · ${thaiDate(day)}</h2>
     <span class="cnt-pill"><b>${counts(trips).all}</b> เที่ยว</span></div>`;
@@ -90,8 +93,12 @@ function planHTML(data, day, title) {
   };
   const times = [...new Set(trips.map(t => t.scheduledAt))].sort();
   const drivers = [...new Set(trips.map(t => t.driverCode))].sort();
-  const cell = t => `<span class="pc ${t.status === 'Cancelled' ? 'cancel' : ''}" style="background:${color(t.destCode)}"><b>${esc(t.destCode)}</b>
-    <span>${esc(t.destName)}</span><span>${esc(t.plate)}</span><span class="pc-s">${cellStatusHTML(t)}</span></span>`;
+  const cell = t => {
+    const inner = `<b>${esc(t.destCode)}</b><span>${esc(t.destName)}</span><span>${esc(t.plate)}</span><span class="pc-s">${cellStatusHTML(t)}</span>`;
+    const style = `style="background:${color(t.destCode)}"`;
+    return t.status === 'Cancelled' ? `<span class="pc cancel" ${style}>${inner}</span>`
+      : `<button class="pc" data-trip="${esc(t.tripId)}" aria-pressed="${t.tripId === selected}" ${style}>${inner}</button>`;
+  };
   return `${head}<div class="legend body-m">${data.dests.filter(d => trips.some(t => t.destCode === d.destCode)).map(d =>
       `<span><i style="background:${color(d.destCode)}"></i>${esc(d.destCode)} ${esc(d.destName)}</span>`).join('')}</div>
     <div class="plan-wrap" tabindex="0" role="region" aria-label="${title}"><table class="ptable"><thead><tr><th scope="col">พนักงานขับรถ</th>${times.map(at =>
