@@ -15,6 +15,7 @@ class FakeSheet {
     this.colors = {};
     this.rules = {};
     this.notes = {};
+    this.formats = {};
   }
   getName() { return this.name; }
   getLastRow() { return this.rows.length; }
@@ -32,7 +33,7 @@ class FakeSheet {
     return {
       col,
       setFontWeight() { return this; },
-      setNumberFormat() { return this; },
+      setNumberFormat(f) { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) sheet.formats[(row + i) + ',' + (col + j)] = f; return this; },
       clearDataValidations() { return this; },
       setDataValidation(rule) { sheet.rules[(sheet.rows[0] || [])[col - 1]] = rule; return this; },
       getBackgrounds: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) =>

@@ -22,6 +22,8 @@ const SCHEMA_CHANGES = {
 };
 
 const CONFIG_DEFAULTS = [['NightCutoff', '18:00'], ['DayStart', '06:00'], ['CustomerLookbackDays', 31]];
+// The pages read ScheduledAt as displayed, so its format is part of the data.
+const SCHEDULED_AT_FORMAT = 'yyyy-mm-dd hh:mm';
 const COMPANIES = ['PJW', 'PSF'];
 const DRIVER_STATUSES = ['Pending', 'Active', 'Inactive'];
 
@@ -98,7 +100,7 @@ function setupSheets() {
   textColumn_('Trips', 'PlanTime');
   textColumn_('Config', 'Value');
   dateColumn_('Trips', 'ServiceDate');
-  columnRange_('Trips', 'ScheduledAt').setNumberFormat('yyyy-mm-dd hh:mm');
+  columnRange_('Trips', 'ScheduledAt').setNumberFormat(SCHEDULED_AT_FORMAT);
   columnRange_('Trips', 'UpdatedAt').setNumberFormat('yyyy-mm-dd hh:mm:ss');
   columnRange_('Drivers', 'RegisteredAt').setNumberFormat('yyyy-mm-dd hh:mm');
 

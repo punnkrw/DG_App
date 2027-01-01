@@ -93,3 +93,13 @@ test('edits on other sheets are ignored', () => {
   s.gas.onTripsEdit({ range: s.app.sheets.Destinations.getRange(2, 3) });
   assert.equal(s.get(2, 'TripID'), '');
 });
+
+test('an edit to any row puts the ScheduledAt format back on every row, and on no other column', () => {
+  const s = setup([
+    planRow('', '2026-11-16', '22:00', 'AAA', 'D1'),
+    planRow('', '2026-11-17', '06:00', 'AAA', 'D2'),
+  ]);
+  s.trips.formats['2,5'] = 'm/d/yyyy';
+  s.edit(3);
+  assert.deepEqual({ ...s.trips.formats }, { '2,5': 'yyyy-mm-dd hh:mm', '3,5': 'yyyy-mm-dd hh:mm' });
+});

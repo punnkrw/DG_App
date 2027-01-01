@@ -47,6 +47,8 @@ function recalcTrips_(firstEdited, lastEdited) {
   // Round, ScheduledAt and BillingPeriod, Status are adjacent column pairs in SCHEMA.
   sheet.getRange(2, col('Round'), n, 2)
     .setValues(derived.map(d => [d.Round, d.ScheduledAt ? bangkokDate_(d.ScheduledAt) : '']));
+  // Pasting or clearing formats in the sheet can drop this column's format, so every edit puts it back.
+  sheet.getRange(2, col('ScheduledAt'), n, 1).setNumberFormat(SCHEDULED_AT_FORMAT);
   sheet.getRange(2, col('BillingPeriod'), n, 2)
     .setValues(derived.map(d => [d.BillingPeriod, d.Status]));
   markConflicts_(sheet.getRange(2, 1, n, H.length), derived);
