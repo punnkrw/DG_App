@@ -4,6 +4,7 @@
 const CUSTOMER_PAGE_URL = 'https://punnkrw.github.io/DG_App/customer.html';
 const MIN_TOKEN_LENGTH = 32;
 const LOOKBACK_DAYS = 31;
+const GPS_TRIP_HOURS = 24;
 
 function customerTokenKey_(row) {
   return 'CUSTOMER_TOKEN_' + String(row.CustomerID).trim();
@@ -64,6 +65,23 @@ function customerTrip_(req) {
     steps: steps,
     photos: photos.map(p => Object.assign({ field: p.Field, thumbUrl: null, url: null }, links[p.ItemId])),
   });
+}
+
+// Where the trucks of running trips are (step 1 confirmed, not yet Done). A trip left open by mistake stops
+// being shown 24 hours after its plan time, because its truck is on other work by then.
+// Only the place is sent. Speed, time, temperature and the rest are for the admin page.
+function customerPositions_(req) {
+  const customer = requireCustomer_(req);
+  const now = nowBangkok_();
+  const since = addDays(now.slice(0, 10), -GPS_TRIP_HOURS / 24) + now.slice(10);
+  const running = customerTripRows_(customer, now.slice(0, 10))
+    .filter(t => /^S\d$/.test(t.Status) && t.ScheduledAt >= since);
+  if (!running.length) return { positions: [] };
+  const trucks = truckPositions_();
+  return { positions: running.filter(t => trucks[plainPlate_(t.Plate)]).map(t => {
+    const truck = trucks[plainPlate_(t.Plate)];
+    return { tripId: t.TripID, lat: truck.lat, lng: truck.lng };
+  }) };
 }
 
 // The page still opens when OneDrive is down.

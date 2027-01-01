@@ -12,7 +12,7 @@ const TABS = {
 };
 // day and month stay null until chosen, so the page follows the date past midnight.
 const S = { tab: 'today', day: null, month: null, tripId: null, data: null, trips: {}, at: '', stale: false,
-  closed: false, loading: false, nextAt: 0 };
+  closed: false, loading: false, nextAt: 0, gps: null };
 
 /* ---------- loading ---------- */
 
@@ -27,6 +27,7 @@ async function refresh() {
     const changed = JSON.stringify(data) !== JSON.stringify(S.data);
     Object.assign(S, { data, at: at.slice(11, 16), stale: false });
     if (changed) render();
+    if (data.trips.some(running)) loadPositions(); // not awaited: a slow Cartrack must not hold up the page
   } catch (err) {
     if (err.code === 'CUSTOMER_LINK') closeLink();
     else if (S.data) S.stale = true; // keep the last data on screen and try again in a minute
@@ -52,6 +53,22 @@ async function loadTrip(tripId) {
   if (JSON.stringify(trip) === JSON.stringify(S.trips[tripId])) return;
   S.trips[tripId] = trip;
   if (S.tripId === tripId && S.data) render();
+}
+
+let loadingGps = false;
+async function loadPositions() {
+  if (loadingGps) return;
+  loadingGps = true;
+  let gps;
+  try {
+    gps = { positions: (await api('customer.positions')).positions, error: false };
+  } catch (err) {
+    gps = { positions: S.gps ? S.gps.positions : [], error: true };
+  }
+  loadingGps = false;
+  if (S.closed || JSON.stringify(gps) === JSON.stringify(S.gps)) return;
+  S.gps = gps;
+  render();
 }
 
 function closeLink() {
@@ -90,15 +107,65 @@ function render() {
 
   const detail = !trip ? '' : trip.missing
     ? `<section class="card detail"><p>${esc(trip.missing)}</p>${wide.matches ? '<button class="btn btn-tonal" data-back>ปิด</button>' : ''}</section>`
-    : detailHTML(trip, wide.matches);
+    : detailHTML(trip, wide.matches, S.gps);
   if (page) {
     view.innerHTML = `<button class="back" data-back>${icon('arrow_back')}กลับ</button>${detail}`;
   } else {
-    const main = S.tab === 'today' ? todayHTML(data)
+    const main = S.tab === 'today' ? todayHTML(data, S.gps)
       : calendarHTML(data, S.month || day.slice(0, 7), day) + dayTripsHTML(data, day, S.tripId);
     view.innerHTML = trip ? `<div class="split"><div>${main}</div>${detail}</div>` : main;
   }
+  drawMap();
   if (document.getElementById('lightbox').open) drawPhoto();
+}
+
+/* ---------- map ---------- */
+
+// One Leaflet map for the life of the page: it is moved into the new markup after each draw, so the
+// customer's zoom and the loaded tiles are kept.
+const mapView = { el: null, map: null, pins: null, trips: '' };
+
+function drawMap() {
+  const slot = view.querySelector('[data-map]');
+  if (!slot) return;
+  if (!window.L) {
+    slot.innerHTML = '<p class="body-m muted">โหลดแผนที่ไม่ได้ กรุณาเปิดหน้านี้ใหม่</p>';
+    return;
+  }
+  const first = !mapView.map;
+  if (first) {
+    mapView.el = document.createElement('div');
+    mapView.el.className = 'map';
+  }
+  slot.append(mapView.el);
+  if (first) {
+    // One finger scrolls the page on phones; two fingers zoom and move the map.
+    mapView.map = L.map(mapView.el, { scrollWheelZoom: false, dragging: !L.Browser.mobile });
+    // OpenStreetMap needs to know the site. 'origin' sends only its address, never the token in the link.
+    L.tileLayer(CONFIG.MAP_TILES, { maxZoom: 19, referrerPolicy: 'origin',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(mapView.map);
+    mapView.pins = L.layerGroup().addTo(mapView.map);
+  }
+  const ids = slot.dataset.map.split(' ');
+  const trucks = trucksOf(S.data.trips.filter(t => ids.includes(t.tripId)), S.gps);
+  mapView.map.invalidateSize();
+  if (mapView.trips !== slot.dataset.map) {
+    mapView.trips = slot.dataset.map;
+    mapView.map.fitBounds(trucks.map(x => [x.pos.lat, x.pos.lng]), { padding: [48, 48], maxZoom: 13, animate: false });
+  }
+  mapView.pins.clearLayers();
+  // Trucks within about 100 m, e.g. loading at the same factory, share one pin that names them all.
+  const places = {};
+  trucks.forEach(x => {
+    const key = `${x.pos.lat.toFixed(3)} ${x.pos.lng.toFixed(3)}`;
+    (places[key] = places[key] || []).push(x);
+  });
+  Object.values(places).forEach(list => {
+    const names = list.map(x => `${planTime(x.trip)} · ${x.trip.destCode}`);
+    const label = names.join(', ');
+    L.marker([list[0].pos.lat, list[0].pos.lng], { alt: label, keyboard: false, interactive: false,
+      icon: L.divIcon({ className: 'pin', iconSize: [34, 34], html: `${icon('local_shipping')}<b>${names.map(esc).join('<br>')}</b>` }) }).addTo(mapView.pins);
+  });
 }
 
 function drawClock() {
@@ -156,6 +223,7 @@ function openTrip(tripId) {
 
 function showTrip(tripId) {
   S.tripId = tripId;
+  if (tripId) S.tab = 'calendar'; // trips open from this menu; browser history may come from the other one
   render();
   if (!wide.matches) window.scrollTo(0, 0);
   if (tripId) loadTrip(tripId);

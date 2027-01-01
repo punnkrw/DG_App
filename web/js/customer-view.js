@@ -35,14 +35,38 @@ function emptyHTML(text) {
   return `<div class="card empty">${icon('event_busy', 'blob')}<p class="title-m">${text}</p></div>`;
 }
 
+/* ---------- truck positions ---------- */
+
+const running = t => sentSteps(t.status) > 0 && t.status !== 'Done';
+
+// Positions of trips that are still running, each with its trip. gps is { positions, error }, or null before it loads.
+function trucksOf(trips, gps) {
+  return gps ? trips.filter(running).map(trip => ({ trip, pos: gps.positions.find(p => p.tripId === trip.tripId) })).filter(x => x.pos) : [];
+}
+
+// The map and nothing else about the truck. customer.js puts the map itself into [data-map] after drawing.
+function gpsHTML(trips, gps) {
+  const trucks = trucksOf(trips, gps);
+  const note = !gps ? 'กำลังโหลดตำแหน่งรถ…' : gps.error ? 'ดูตำแหน่งรถล่าสุดไม่ได้ชั่วคราว' : trucks.length ? '' : 'ยังไม่มีสัญญาณตำแหน่งรถ';
+  return `${trucks.length ? `<div data-map="${esc(trucks.map(x => x.trip.tripId).join(' '))}"></div>` : ''}${
+    note ? `<p class="body-m muted">${note}</p>` : ''}`;
+}
+
+function fleetHTML(data, gps) {
+  const trips = data.trips.filter(running);
+  if (!trips.length) return '';
+  return `<div class="sec-h"><h2 class="title-m">รายงานสถานะการเดินรถ</h2></div><section class="card">${gpsHTML(trips, gps)}</section>`;
+}
+
 /* ---------- menu 1: today ---------- */
 
-function todayHTML(data) {
+function todayHTML(data, gps) {
   const c = counts(onDay(data, data.today));
   const tonight = addDaysTo(data.today, 1);
   return `<section class="card"><div class="sum-h"><h2 class="title-m">จำนวนเที่ยวบริการ · ${thaiDate(data.today)}</h2></div>
       <div class="kpis"><div class="kpi"><b>${c.all}</b>ทั้งหมด</div><div class="kpi"><b>${c.done}</b>เสร็จแล้ว</div>
         <div class="kpi"><b>${c.run}</b>กำลังวิ่ง</div><div class="kpi"><b>${c.plan}</b>ยังไม่เริ่ม</div></div>${barHTML(c)}</section>
+    ${fleetHTML(data, gps)}
     ${planHTML(data, data.today, 'ตารางการขนส่งวันนี้')}
     ${onDay(data, tonight).length ? planHTML(data, tonight, 'เริ่มวิ่งแล้วคืนนี้ · แผนของ') : ''}`;
 }
@@ -175,7 +199,7 @@ function timelineHTML(t) {
 }
 
 // t is the full trip, or only its row from the list while the full one is loading.
-function detailHTML(t, wide) {
+function detailHTML(t, wide, gps) {
   const fact = (name, value) => `<div><dt class="muted">${name}</dt><dd class="title-m num">${value}</dd></div>`;
   return `<section class="card detail" aria-label="รายละเอียดเที่ยว">
     ${wide ? `<div class="d-head"><div><span class="body-m muted num">${esc(t.tripId)}</span><h2 class="title-l">${esc(t.destName)}</h2></div>
@@ -190,6 +214,7 @@ function detailHTML(t, wide) {
         ${fact('ต้นทาง – ปลายทาง', `${esc(t.company)} – ${esc(t.destCode)}`)}
         ${t.plate ? fact('ทะเบียน', esc(t.plate)) : ''}
         ${t.weightKg === null ? '' : fact('น้ำหนักตามแผน', `${t.weightKg.toLocaleString('en-US')} กก.`)}</dl></div>
+    ${running(t) ? `<div><h3 class="title-m">ตำแหน่งรถ</h3>${gpsHTML([t], gps)}</div>` : ''}
     ${t.status === 'Cancelled' ? '<p class="muted">เที่ยวนี้ถูกยกเลิก</p>'
       : t.steps ? timelineHTML(t) : '<p class="muted" role="status">กำลังโหลดรูปและเวลา…</p>'}</section>`;
 }

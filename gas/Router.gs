@@ -22,6 +22,7 @@ const ACTIONS = {
   'step.submit': req => stepSubmit_(req),
   'customer.trips': req => customerTrips_(req),
   'customer.trip': req => customerTrip_(req),
+  'customer.positions': req => customerPositions_(req),
 };
 
 function doPost(e) {
