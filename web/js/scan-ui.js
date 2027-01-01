@@ -1,5 +1,5 @@
-// The document check after taking a photo: shows the cropped page first; the driver uses it, drags the
-// corners, or takes the photo again. No page found: it starts at the corners.
+// The document check after taking a photo: shows the cropped page first; the driver uses it, turns it, drags
+// the corners, or takes the photo again. No page found: it starts at the corners.
 
 const SCAN_SOURCE_EDGE = 3000; // working copy, so a 12 MP photo does not fill a small phone's memory
 let scan = null; // the document being checked
@@ -16,7 +16,7 @@ async function scanDocument(file, field, onRetake) {
   const dialog = document.getElementById('scan');
   const w = source.width, h = source.height;
   const start = found ? found.quad.map(p => ({ x: p.x * scale, y: p.y * scale })) : inset(w, h);
-  scan = { source, maxEdge, quad: found && found.full ? fullQuad(w, h) : start, page: null };
+  scan = { source, maxEdge, quad: found && found.full ? fullQuad(w, h) : start, page: null, turns: 0 };
   dialog.returnValue = '';
   dialog.showModal();
   if (found) showPage();
@@ -29,6 +29,7 @@ async function scanDocument(file, field, onRetake) {
       if (!act) return;
       if (act.dataset.scan === 'corners') showCorners('ลากมุมทั้ง 4 ให้ตรงกับกระดาษ');
       else if (act.dataset.scan === 'page') showPage();
+      else if (act.dataset.scan === 'rotate') rotatePage();
       else dialog.close(act.dataset.scan);
       // Opening the camera must happen inside the tap itself.
       if (act.dataset.scan === 'retake') onRetake();
@@ -79,9 +80,34 @@ function showPage() {
   const out = ctx.createImageData(width, height);
   straighten(source.getContext('2d').getImageData(0, 0, source.width, source.height), quad, out.data, width, height);
   ctx.putImageData(out, 0, 0);
+  for (let i = 0; i < scan.turns; i++) turnPage(); // kept after the corners are changed
+  drawPage();
+}
+
+function rotatePage() {
+  scan.turns = (scan.turns + 1) % 4;
+  turnPage();
+  drawPage();
+  document.querySelector('[data-scan="rotate"]').focus();
+}
+
+// Turns the page a quarter clockwise.
+function turnPage() {
+  const from = scan.page;
+  const to = scan.page = document.createElement('canvas');
+  Object.assign(to, { width: from.height, height: from.width });
+  const ctx = to.getContext('2d');
+  ctx.translate(to.width, 0);
+  ctx.rotate(Math.PI / 2);
+  ctx.drawImage(from, 0, 0);
+  freeCanvas(from);
+}
+
+function drawPage() {
   scanView('ตรวจว่าเห็นกระดาษครบทั้งแผ่นและอ่านออก',
     `<button class="btn btn-tonal" data-scan="corners">${icon('crop_free', 'sm')}แก้มุม</button>
-     <button class="btn btn-confirm" data-scan="use">${icon('check', 'sm')}ใช้รูปนี้</button>`, page);
+     <button class="btn btn-tonal" data-scan="rotate">${icon('rotate_right', 'sm')}หมุน</button>
+     <button class="btn btn-confirm" data-scan="use">${icon('check', 'sm')}ใช้รูปนี้</button>`, scan.page);
 }
 
 function showCorners(text) {

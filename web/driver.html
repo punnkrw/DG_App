@@ -114,8 +114,9 @@
     .scan-frame polygon { fill: rgb(240 199 94 / .15); stroke: var(--confirm); stroke-width: 3; vector-effect: non-scaling-stroke; }
     .corner { position: absolute; width: 56px; height: 56px; margin: -28px; border-radius: 50%; touch-action: none; }
     .corner::after { content: ""; position: absolute; inset: 14px; border: 3px solid var(--confirm); border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / .5); }
-    #scan-actions { display: flex; gap: 8px; padding: 12px; }
+    #scan-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
     #scan-actions .btn { flex: 1; padding: 0 8px; white-space: nowrap; }
+    #scan-actions [data-scan="use"] { flex-basis: 100%; }
 
     /* Profile and past results */
     .me-head { display: flex; align-items: center; gap: 16px; }
