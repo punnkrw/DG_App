@@ -106,3 +106,14 @@ test('the page drops a position as soon as its trip is done', () => {
   assert.equal(web.trucksOf([{ ...t, status: 'Done' }], gps).length, 0);
   assert.match(web.gpsHTML([t], { positions: [], error: true }), /ไม่ได้ชั่วคราว/);
 });
+
+test('the map section says whether no truck is running or a running truck has no position yet', () => {
+  const web = loadGas(['../web/js/ui.js', '../web/js/steps.js', '../web/js/customer-view.js']);
+  const html = (...statuses) => web.fleetHTML({ trips: statuses.map((status, i) => ({ tripId: 'T' + i, status })) }, { positions: [] });
+  [html(), html('Planned', 'Done', 'Cancelled')].forEach(h => {
+    assert.match(h, /ขณะนี้ไม่มีรถที่กำลังวิ่งงาน/);
+    assert.doesNotMatch(h, /กำลังรอ/);
+  });
+  assert.match(html('Done', 'S2'), /กำลังรอตำแหน่งล่าสุดของรถ/);
+  assert.doesNotMatch(html('Done', 'S2'), /ไม่มีรถ/);
+});

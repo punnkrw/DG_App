@@ -47,15 +47,15 @@ function trucksOf(trips, gps) {
 // The map and nothing else about the truck. customer.js puts the map itself into [data-map] after drawing.
 function gpsHTML(trips, gps) {
   const trucks = trucksOf(trips, gps);
-  const note = !gps ? 'กำลังโหลดตำแหน่งรถ…' : gps.error ? 'ดูตำแหน่งรถล่าสุดไม่ได้ชั่วคราว' : trucks.length ? '' : 'ยังไม่มีสัญญาณตำแหน่งรถ';
+  const note = !gps ? 'กำลังโหลดตำแหน่งรถ…' : gps.error ? 'ดูตำแหน่งรถล่าสุดไม่ได้ชั่วคราว' : trucks.length ? '' : 'กำลังรอตำแหน่งล่าสุดของรถ';
   return `${trucks.length ? `<div data-map="${esc(trucks.map(x => x.trip.tripId).join(' '))}"></div>` : ''}${
     note ? `<p class="body-m muted">${note}</p>` : ''}`;
 }
 
 function fleetHTML(data, gps) {
   const trips = data.trips.filter(running);
-  if (!trips.length) return '';
-  return `<div class="sec-h"><h2 class="title-m">รายงานสถานะการเดินรถ</h2></div><section class="card">${gpsHTML(trips, gps)}</section>`;
+  return `<div class="sec-h"><h2 class="title-m">รายงานสถานะการเดินรถ</h2></div><section class="card">${
+    trips.length ? gpsHTML(trips, gps) : '<p class="body-m muted">ขณะนี้ไม่มีรถที่กำลังวิ่งงาน</p>'}</section>`;
 }
 
 /* ---------- menu 1: today ---------- */
