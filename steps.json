@@ -8,7 +8,7 @@
       "fields": [
         { "field": "S1_Photo_Ticket", "label": "ตั๋วเข้า", "required": true },
         { "field": "S1_Photo_Yard", "label": "รถที่ลาน", "required": true },
-        { "field": "S1_Photo_Temp", "label": "อุณหภูมิห้องเย็น", "required": true }
+        { "field": "S1_Photo_Temp", "label": "อุณหภูมิตู้บรรทุก", "required": true }
       ]
     },
     {

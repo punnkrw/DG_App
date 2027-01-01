@@ -18,7 +18,7 @@ const STEPS = [
       },
       {
         "field": "S1_Photo_Temp",
-        "label": "อุณหภูมิห้องเย็น",
+        "label": "อุณหภูมิตู้บรรทุก",
         "required": true
       }
     ]
