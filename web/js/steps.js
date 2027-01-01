@@ -142,7 +142,7 @@ const STEPS = [
     "fields": [
       {
         "field": "S4_Photo_Cargo",
-        "label": "สินค้าที่ลง",
+        "label": "ภาพตะกร้าเปล่าท้ายรถ",
         "required": true
       },
       {
@@ -218,6 +218,31 @@ const STEPS = [
       {
         "field": "S4_Doc_15",
         "label": "เอกสาร 15",
+        "required": false
+      },
+      {
+        "field": "S4_Photo_Return_1",
+        "label": "สินค้าตีกลับ (เคลมคืน)",
+        "required": false
+      },
+      {
+        "field": "S4_Photo_Return_2",
+        "label": "สินค้าตีกลับ (เคลมคืน) 2",
+        "required": false
+      },
+      {
+        "field": "S4_Photo_Return_3",
+        "label": "สินค้าตีกลับ (เคลมคืน) 3",
+        "required": false
+      },
+      {
+        "field": "S4_Photo_Return_4",
+        "label": "สินค้าตีกลับ (เคลมคืน) 4",
+        "required": false
+      },
+      {
+        "field": "S4_Photo_Return_5",
+        "label": "สินค้าตีกลับ (เคลมคืน) 5",
         "required": false
       }
     ]

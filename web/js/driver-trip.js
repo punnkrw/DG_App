@@ -21,11 +21,13 @@ function photoOf(t, field) {
   return { has: version > 0, version, url: shot.url, state: shot.state, error: shot.error };
 }
 
-// Required fields, every field with a photo, and the first empty optional one: a new slot appears after each photo.
+// Required fields, every field with a photo, and the first empty optional one of each kind (documents, returned
+// goods): a new slot appears after each photo.
 function shownFields(t, step) {
   const used = f => { const p = photoOf(t, f.field); return p.has || !!p.state; };
-  const next = step.fields.find(f => !f.required && !used(f));
-  return step.fields.filter(f => f.required || f === next || used(f));
+  const kind = f => f.field.replace(/_\d+$/, '');
+  const isNext = f => f === step.fields.find(x => !x.required && !used(x) && kind(x) === kind(f));
+  return step.fields.filter(f => f.required || used(f) || isNext(f));
 }
 
 function photoHTML(t, f) {

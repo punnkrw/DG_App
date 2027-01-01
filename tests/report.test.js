@@ -206,3 +206,19 @@ test('the confirm button waits for every required photo, and for running uploads
   assert.equal(off({ ...trip(STEP1), sending: true }), true);
   assert.doesNotMatch(web.tripHTML(trip(STEP1)), /S2_Photo/); // later steps stay closed
 });
+
+test('returned goods: optional, in their own slots, and can be added after step 4 is confirmed', () => {
+  const web = loadGas(['../web/js/ui.js', '../web/js/steps.js', '../web/js/driver-trip.js', '../web/js/driver-home.js']);
+  const slots = (status, fields) => [...web.tripHTML({ tripId: 'T', status, round: 1, company: 'PJW', destCode: 'MRS', plate: '', weightKg: null, steps: [],
+    photos: fields.map(field => ({ field, version: 1, thumbUrl: null })) }).matchAll(/data-shoot="(S4_\w+)" *\n/g)].map(m => m[1]);
+  assert.deepEqual(slots('S3', []), ['S4_Photo_Cargo', 'S4_Doc_1', 'S4_Doc_2', 'S4_Photo_Return_1']);
+  assert.deepEqual(slots('Done', ['S4_Photo_Cargo', 'S4_Doc_1', 'S4_Photo_Return_1']),
+    ['S4_Photo_Cargo', 'S4_Doc_1', 'S4_Doc_2', 'S4_Photo_Return_1', 'S4_Photo_Return_2']);
+  const { upload, submit } = setup();
+  require('../steps.json').steps.forEach(s => {
+    s.fields.filter(f => f.required).forEach(f => upload(f.field));
+    submit(s.step);
+  });
+  assert.equal(upload('S4_Photo_Return_1').version, 1);
+  assert.equal(codeOf(() => upload('S4_Photo_Return_6')), 'BAD_FIELD');
+});
